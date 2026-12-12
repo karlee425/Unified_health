@@ -1,6 +1,14 @@
 export const UNIT_PREFERENCES = ['imperial', 'metric'] as const
-export const BIOLOGICAL_SEXES = ['female', 'male'] as const
-export const ACTIVITY_LEVELS = ['sedentary', 'light', 'moderate', 'active', 'very_active'] as const
+// These lists must match the CHECK constraints on public.user_profiles
+// (see supabase/migrations/20261211000000_baseline_live_schema.sql).
+export const BIOLOGICAL_SEXES = ['female', 'male', 'other'] as const
+export const ACTIVITY_LEVELS = [
+  'sedentary',
+  'lightly_active',
+  'moderately_active',
+  'very_active',
+  'athlete',
+] as const
 export const PRIMARY_GOALS = [
   'hypertrophy',
   'strength',
@@ -37,14 +45,15 @@ export const UNIT_OPTIONS: Option<UnitPreference>[] = [
 export const SEX_OPTIONS: Option<BiologicalSex>[] = [
   { value: 'female', label: 'Female' },
   { value: 'male', label: 'Male' },
+  { value: 'other', label: 'Other' },
 ]
 
 export const ACTIVITY_OPTIONS: Option<ActivityLevel>[] = [
   { value: 'sedentary', label: 'Mostly seated', description: 'Desk-based day, little planned exercise' },
-  { value: 'light', label: 'Lightly active', description: 'Exercise or sport 1–3 days a week' },
-  { value: 'moderate', label: 'Moderately active', description: 'Exercise or sport 3–5 days a week' },
-  { value: 'active', label: 'Very active', description: 'Hard training 6–7 days a week' },
-  { value: 'very_active', label: 'Extremely active', description: 'Physical job plus regular training' },
+  { value: 'lightly_active', label: 'Lightly active', description: 'Exercise or sport 1–3 days a week' },
+  { value: 'moderately_active', label: 'Moderately active', description: 'Exercise or sport 3–5 days a week' },
+  { value: 'very_active', label: 'Very active', description: 'Hard training 6–7 days a week' },
+  { value: 'athlete', label: 'Athlete', description: 'Physical job plus regular training, or twice-a-day sessions' },
 ]
 
 export const GOAL_OPTIONS: Option<PrimaryGoal>[] = [
