@@ -77,13 +77,49 @@ alter table public.workout_sessions
 
 -- ========================================================= workout_programs
 
--- One active program per user.
+-- One active program per user. New programs start inactive; the app turns
+-- one on with set_active_program(), which swaps in a single transaction.
+update public.workout_programs set is_active = false where is_active is null;
+alter table public.workout_programs
+  alter column is_active set default false,
+  alter column is_active set not null,
+  add constraint workout_programs_name_check check (char_length(name) between 1 and 80);
+
 create unique index if not exists workout_programs_one_active_per_user
   on public.workout_programs (user_id) where is_active;
 
+-- day_index is the weekday: 0 = Monday ... 6 = Sunday. One workout per
+-- weekday per program, so "today's workout" is a single lookup.
 alter table public.program_workouts
-  add constraint program_workouts_day_index_check check (day_index >= 0),
-  add constraint program_workouts_target_exercises_is_array check (jsonb_typeof(target_exercises) = 'array');
+  add constraint program_workouts_day_index_check check (day_index between 0 and 6),
+  add constraint program_workouts_name_check check (char_length(name) between 1 and 60),
+  add constraint program_workouts_target_exercises_is_array check (jsonb_typeof(target_exercises) = 'array'),
+  add constraint program_workouts_program_day_key unique (program_id, day_index);
+
+create or replace function public.set_active_program(p_program_id uuid)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1 from public.workout_programs
+    where id = p_program_id and user_id = (select auth.uid())
+  ) then
+    raise exception 'program not found' using errcode = 'P0002';
+  end if;
+
+  update public.workout_programs set is_active = false
+  where user_id = (select auth.uid()) and is_active and id <> p_program_id;
+
+  update public.workout_programs set is_active = true
+  where id = p_program_id and user_id = (select auth.uid());
+end;
+$$;
+
+revoke all on function public.set_active_program(uuid) from public, anon;
+grant execute on function public.set_active_program(uuid) to authenticated;
 
 -- ================================================================== indexes
 
@@ -91,8 +127,6 @@ create index if not exists idx_workout_sessions_user_started
   on public.workout_sessions (user_id, started_at desc);
 create index if not exists idx_exercise_logs_session
   on public.exercise_logs (session_id);
-create index if not exists idx_program_workouts_program_day
-  on public.program_workouts (program_id, day_index);
 create index if not exists idx_workout_programs_user
   on public.workout_programs (user_id);
 
