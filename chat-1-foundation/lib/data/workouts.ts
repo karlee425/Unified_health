@@ -71,7 +71,7 @@ export const getSession = cache(async (id: string): Promise<SessionDetail | null
     supabase
       .from('workout_sessions')
       .select(
-        'id, workout_name, program_workout_id, started_at, completed_at, session_rpe, notes, planned_exercises',
+        'id, workout_name, program_workout_id, started_at, completed_at, session_rpe, notes, planned_exercises'
       )
       .eq('id', id)
       .maybeSingle(),
@@ -106,7 +106,7 @@ export const getSession = cache(async (id: string): Promise<SessionDetail | null
  */
 export async function getLastTimes(
   exerciseIds: string[],
-  excludeSessionId: string | null,
+  excludeSessionId: string | null
 ): Promise<Record<string, LastTime>> {
   if (exerciseIds.length === 0) return {}
   const supabase = await createClient()
@@ -135,7 +135,7 @@ export async function getLastTimes(
         .sort((a, b) => a.set_number - b.set_number)
         .map((r) => ({ weight_kg: num(r.weight_kg), reps: r.reps, rir: num(r.rir) }))
       return [exerciseId, { date: data[0].logged_at as string, sets }] as const
-    }),
+    })
   )
 
   return Object.fromEntries(results.filter((r): r is NonNullable<typeof r> => r !== null))

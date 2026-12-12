@@ -9,8 +9,8 @@ import { APP_TIME_ZONE } from '@/lib/constants'
 import { getExercises } from '@/lib/data/exercises'
 import { getCurrentProfile, getCurrentUser } from '@/lib/data/session'
 import { getLastTimes, getSession } from '@/lib/data/workouts'
-import { formatLoad, LOAD_STEP, toDisplay } from '@/lib/fitness/load'
-import { suggestNext } from '@/lib/fitness/progression'
+import { formatLoad, toDisplay } from '@/lib/fitness/load'
+import { buildLoggerItem } from '@/lib/fitness/logger'
 
 export const metadata: Metadata = { title: 'Workout' }
 
@@ -37,34 +37,18 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
 
   const lastTimes = await getLastTimes(
     session.plan.map((p) => p.exercise_id),
-    session.id,
+    session.id
   )
 
-  const items: LoggerItem[] = session.plan.map((entry) => {
-    const exercise = byId.get(entry.exercise_id) ?? null
-    const equipment = exercise?.equipment_required ?? 'machine'
-    const step = LOAD_STEP[unit][equipment]
-    const show = (kg: number | null) => (kg === null ? null : toDisplay(kg, unit, equipment))
-    const last = lastTimes[entry.exercise_id]
-    const lastSets = last?.sets.map((s) => ({ load: show(s.weight_kg), reps: s.reps, rir: s.rir })) ?? []
-
-    return {
+  const items: LoggerItem[] = session.plan.map((entry) =>
+    buildLoggerItem(
       entry,
-      exercise,
-      step,
-      lastTime: last ? { date: last.date, sets: lastSets } : null,
-      suggestion: suggestNext({
-        repMin: entry.rep_min,
-        repMax: entry.rep_max,
-        targetSets: entry.target_sets,
-        lastWorkingSets: lastSets,
-        step,
-      }),
-      saved: session.sets
-        .filter((s) => s.exercise_id === entry.exercise_id)
-        .map((s) => ({ id: s.id, set_type: s.set_type, load: show(s.weight_kg), reps: s.reps, rir: s.rir })),
-    }
-  })
+      byId.get(entry.exercise_id) ?? null,
+      unit,
+      lastTimes[entry.exercise_id],
+      session.sets
+    )
+  )
 
   return (
     <>
@@ -128,8 +112,8 @@ function FinishedSession({
                         s.weight_kg === null
                           ? null
                           : toDisplay(s.weight_kg, unit, ex?.equipment_required ?? 'machine'),
-                        unit,
-                      )} × ${s.reps}`,
+                        unit
+                      )} × ${s.reps}`
                   )
                   .join(', ')}
               </p>

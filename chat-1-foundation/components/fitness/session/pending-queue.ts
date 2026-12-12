@@ -38,6 +38,6 @@ export function enqueue(sessionId: string, item: QueuedSet) {
 export function dequeue(sessionId: string, id: string) {
   write(
     sessionId,
-    readQueue(sessionId).filter((q) => q.payload.id !== id),
+    readQueue(sessionId).filter((q) => q.payload.id !== id)
   )
 }

@@ -43,7 +43,21 @@ alter table public.exercises
   add constraint exercises_equipment_required_check check (equipment_required in (
     'barbell', 'dumbbell', 'cable', 'machine', 'bodyweight', 'kettlebell'
   )),
-  add constraint exercises_custom_owner_check check (is_custom = false or created_by is not null);
+  add constraint exercises_name_length check (char_length(name) between 1 and 80);
+
+-- Names: unique across the shared library, and unique within each person's
+-- own custom exercises, so two people can each have a "Hip Thrust (band)".
+alter table public.exercises drop constraint if exists exercises_name_key;
+create unique index if not exists exercises_global_name_key
+  on public.exercises (lower(name)) where not is_custom;
+create unique index if not exists exercises_custom_name_key
+  on public.exercises (created_by, lower(name)) where is_custom;
+
+-- is_custom must be known for the indexes and RLS above.
+update public.exercises set is_custom = false where is_custom is null;
+alter table public.exercises
+  alter column is_custom set default false,
+  alter column is_custom set not null;
 
 -- Swap lookups: same primary muscle and movement pattern.
 create index if not exists idx_exercises_primary_pattern

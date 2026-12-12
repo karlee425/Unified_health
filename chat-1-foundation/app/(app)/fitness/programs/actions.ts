@@ -131,7 +131,7 @@ export async function addDay(programId: string, input: unknown): Promise<ActionR
 export async function updateDay(
   programId: string,
   dayId: string,
-  input: { details: unknown; targets: unknown },
+  input: { details: unknown; targets: unknown }
 ): Promise<ActionResult> {
   const pid = idSchema.safeParse(programId)
   const did = idSchema.safeParse(dayId)

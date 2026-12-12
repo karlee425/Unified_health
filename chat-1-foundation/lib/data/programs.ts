@@ -49,7 +49,7 @@ export const getProgram = cache(async (id: string): Promise<ProgramDetail | null
   const { data, error } = await supabase
     .from('workout_programs')
     .select(
-      'id, name, goal, split_type, is_active, created_at, program_workouts(id, day_index, name, target_exercises)',
+      'id, name, goal, split_type, is_active, created_at, program_workouts(id, day_index, name, target_exercises)'
     )
     .eq('id', id)
     .maybeSingle()

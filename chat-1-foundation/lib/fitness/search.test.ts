@@ -65,7 +65,7 @@ describe('filterExercises', () => {
 
   it('filters by primary muscle and equipment together', () => {
     expect(
-      slugs(filterExercises(library, { muscles: ['hamstrings'], equipment: ['dumbbell', 'cable'] })),
+      slugs(filterExercises(library, { muscles: ['hamstrings'], equipment: ['dumbbell', 'cable'] }))
     ).toEqual(['dumbbell-romanian-deadlift'])
   })
 
