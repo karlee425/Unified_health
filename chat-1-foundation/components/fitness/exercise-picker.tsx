@@ -19,7 +19,7 @@ interface ExercisePickerProps {
   onClose: () => void
   exercises: Exercise[]
   myEquipment: Equipment[]
-  /** Exercises already on the day, shown with a tick. */
+  /** Exercises already chosen, shown with a tick and not added twice. */
   chosenIds: ReadonlySet<string>
   onPick: (exercise: Exercise) => void
   title?: string
@@ -78,7 +78,8 @@ export function ExercisePicker({
                     <li key={e.id}>
                       <button
                         type="button"
-                        onClick={() => onPick(e)}
+                        onClick={() => !chosen && onPick(e)}
+                        aria-disabled={chosen}
                         className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-stone-50 focus:outline-none focus-visible:bg-sage-50"
                       >
                         <span
@@ -95,7 +96,7 @@ export function ExercisePicker({
                           <ExerciseMeta exercise={e} />
                         </span>
                         <EquipmentTag exercise={e} />
-                        <span className="sr-only">{chosen ? 'Already on this day, add again' : 'Add'}</span>
+                        <span className="sr-only">{chosen ? 'Already added' : 'Add'}</span>
                       </button>
                     </li>
                   )

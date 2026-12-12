@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseTargets, targetExercisesSchema, weekdayIndex } from './program'
 
 const id = '11111111-1111-4111-8111-111111111111'
+const id2 = '22222222-2222-4222-8222-222222222222'
 const base = {
   exercise_id: id,
   order: 0,
@@ -14,9 +15,10 @@ const base = {
 
 describe('targetExercisesSchema', () => {
   it('accepts a normal day', () => {
-    expect(targetExercisesSchema.safeParse([base, { ...base, order: 1, rir_target: null }]).success).toBe(
-      true,
-    )
+    expect(
+      targetExercisesSchema.safeParse([base, { ...base, exercise_id: id2, order: 1, rir_target: null }])
+        .success,
+    ).toBe(true)
   })
 
   it('rejects an upside-down rep range', () => {
@@ -28,19 +30,28 @@ describe('targetExercisesSchema', () => {
     expect(targetExercisesSchema.safeParse([{ ...base, rir_target: 1.3 }]).success).toBe(false)
   })
 
-  it('rejects duplicate positions', () => {
+  it('rejects duplicate positions and duplicate exercises', () => {
     expect(targetExercisesSchema.safeParse([base, base]).success).toBe(false)
+    expect(targetExercisesSchema.safeParse([base, { ...base, order: 1 }]).success).toBe(false)
   })
 })
 
 describe('parseTargets', () => {
   it('drops bad rows, sorts and renumbers', () => {
-    const stored = [{ ...base, order: 5 }, { nope: true }, { ...base, order: 2, rep_min: 5, rep_max: 5 }]
+    const stored = [
+      { ...base, order: 5 },
+      { nope: true },
+      { ...base, exercise_id: id2, order: 2, rep_min: 5, rep_max: 5 },
+    ]
     const out = parseTargets(stored)
     expect(out.map((t) => [t.order, t.rep_min])).toEqual([
       [0, 5],
       [1, 8],
     ])
+  })
+
+  it('keeps the first copy of a repeated exercise', () => {
+    expect(parseTargets([base, { ...base, order: 1 }])).toHaveLength(1)
   })
 
   it('treats non-arrays as empty', () => {

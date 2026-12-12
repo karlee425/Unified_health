@@ -23,7 +23,10 @@ export default async function ProgramsPage() {
   return (
     <>
       <BackLink href="/fitness">Fitness</BackLink>
-      <PageHeader title="Programs" subtitle="Your training week: which days, which exercises, and the targets for each." />
+      <PageHeader
+        title="Programs"
+        subtitle="Your training week: which days, which exercises, and the targets for each."
+      />
 
       {programs.length > 0 && (
         <ul className="mb-8 space-y-3">

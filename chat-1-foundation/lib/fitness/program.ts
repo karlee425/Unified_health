@@ -48,20 +48,25 @@ export const DEFAULT_TARGET = {
   rest_sec: 120,
 } as const
 
-export const targetExerciseSchema = z
-  .object({
-    exercise_id: z.uuid(),
-    order: z.int().min(0),
-    target_sets: z.int().min(LIMITS.sets.min).max(LIMITS.sets.max),
-    rep_min: z.int().min(LIMITS.reps.min).max(LIMITS.reps.max),
-    rep_max: z.int().min(LIMITS.reps.min).max(LIMITS.reps.max),
-    rir_target: z.number().min(LIMITS.rir.min).max(LIMITS.rir.max).multipleOf(0.5).nullable(),
-    rest_sec: z.int().min(LIMITS.restSec.min).max(LIMITS.restSec.max),
-  })
-  .refine((t) => t.rep_max >= t.rep_min, {
-    message: 'The top of the rep range needs to be at least the bottom.',
-    path: ['rep_max'],
-  })
+export const targetExerciseFields = z.object({
+  exercise_id: z.uuid(),
+  order: z.int().min(0),
+  target_sets: z.int().min(LIMITS.sets.min).max(LIMITS.sets.max),
+  rep_min: z.int().min(LIMITS.reps.min).max(LIMITS.reps.max),
+  rep_max: z.int().min(LIMITS.reps.min).max(LIMITS.reps.max),
+  rir_target: z.number().min(LIMITS.rir.min).max(LIMITS.rir.max).multipleOf(0.5).nullable(),
+  rest_sec: z.int().min(LIMITS.restSec.min).max(LIMITS.restSec.max),
+})
+
+export const repRangeIsOrdered: [
+  (t: { rep_min: number; rep_max: number }) => boolean,
+  { message: string; path: PropertyKey[] },
+] = [
+  (t) => t.rep_max >= t.rep_min,
+  { message: 'The top of the rep range needs to be at least the bottom.', path: ['rep_max'] },
+]
+
+export const targetExerciseSchema = targetExerciseFields.refine(...repRangeIsOrdered)
 
 export type TargetExercise = z.infer<typeof targetExerciseSchema>
 
@@ -71,6 +76,9 @@ export const targetExercisesSchema = z
   .refine((list) => new Set(list.map((t) => t.order)).size === list.length, {
     message: 'Each exercise needs its own position.',
   })
+  .refine((list) => new Set(list.map((t) => t.exercise_id)).size === list.length, {
+    message: 'Each exercise can appear once per day.',
+  })
 
 /** Reads stored JSONB defensively: bad rows are dropped, order is normalised. */
 export function parseTargets(value: unknown): TargetExercise[] {
@@ -79,6 +87,7 @@ export function parseTargets(value: unknown): TargetExercise[] {
     .map((v) => targetExerciseSchema.safeParse(v))
     .flatMap((r) => (r.success ? [r.data] : []))
     .sort((a, b) => a.order - b.order)
+    .filter((t, i, all) => all.findIndex((o) => o.exercise_id === t.exercise_id) === i)
     .map((t, i) => ({ ...t, order: i }))
 }
 

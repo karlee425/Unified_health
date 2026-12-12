@@ -19,7 +19,9 @@ const normalize = (s: string) =>
  * the name or one alias; muscles match the primary muscle only.
  */
 export function filterExercises(exercises: readonly Exercise[], filter: ExerciseFilter): Exercise[] {
-  const words = normalize(filter.query ?? '').split(' ').filter(Boolean)
+  const words = normalize(filter.query ?? '')
+    .split(' ')
+    .filter(Boolean)
   const muscles = filter.muscles?.length ? new Set(filter.muscles) : null
   const equipment = filter.equipment?.length ? new Set(filter.equipment) : null
 
