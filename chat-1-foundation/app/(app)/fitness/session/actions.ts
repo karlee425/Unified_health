@@ -3,8 +3,14 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
+import type { LoggerItem } from '@/components/fitness/session/types'
+import { getExercises } from '@/lib/data/exercises'
+import { getCurrentProfile } from '@/lib/data/session'
+import { getLastTimes } from '@/lib/data/workouts'
+import { buildLoggerItem } from '@/lib/fitness/logger'
 import { parseTargets } from '@/lib/fitness/program'
-import { finishSchema, planSchema, setLogSchema } from '@/lib/fitness/session'
+import { finishSchema, planEntrySchema, planSchema, setLogSchema } from '@/lib/fitness/session'
+import { preferHistory, swapCandidates } from '@/lib/fitness/swap'
 import { createClient } from '@/lib/supabase/server'
 
 export type ActionResult = { error: string } | undefined
@@ -157,4 +163,57 @@ export async function discardSession(sessionId: string): Promise<ActionResult> {
   }
   revalidatePath('/fitness')
   redirect('/fitness')
+}
+
+export type SwapOption = { item: LoggerItem; samePattern: boolean }
+export type SwapOptionsResult = { options: SwapOption[] } | { error: string }
+
+const MAX_SWAP_OPTIONS = 8
+
+/**
+ * Ranked substitutes for one planned exercise, each already shaped as a logger
+ * card (your last numbers and a suggested target) so the swap is instant.
+ */
+export async function getSwapOptions(entryInput: unknown, inPlan: string[]): Promise<SwapOptionsResult> {
+  const entry = planEntrySchema.safeParse(entryInput)
+  const exclude = z.array(z.uuid()).max(50).safeParse(inPlan)
+  if (!entry.success || !exclude.success) return { error: "Swaps couldn't load just now." }
+
+  const { user } = await requireUser()
+  const [profile, library] = await Promise.all([getCurrentProfile(user.id), getExercises()])
+  const target = library.find((e) => e.id === entry.data.exercise_id)
+  if (!target) return { error: "Swaps couldn't load just now." }
+
+  const unit = profile?.unit_preference ?? 'imperial'
+  const candidates = swapCandidates(
+    target,
+    library,
+    profile?.available_equipment ?? [],
+    new Set(exclude.data)
+  ).slice(0, MAX_SWAP_OPTIONS * 2)
+  const history = await getLastTimes(
+    candidates.map((c) => c.exercise.id),
+    null
+  )
+
+  const original = entry.data.original_exercise_id ?? entry.data.exercise_id
+  const options = preferHistory(candidates, (id) => id in history)
+    .slice(0, MAX_SWAP_OPTIONS)
+    .map((c) => ({
+      samePattern: c.samePattern,
+      item: buildLoggerItem(
+        {
+          ...entry.data,
+          exercise_id: c.exercise.id,
+          // Swapping back to the planned exercise clears the substitution.
+          original_exercise_id: c.exercise.id === original ? null : original,
+        },
+        c.exercise,
+        unit,
+        history[c.exercise.id],
+        []
+      ),
+    }))
+
+  return { options }
 }

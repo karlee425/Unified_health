@@ -19,7 +19,7 @@ export function WeekPlan({ days, canStart }: { days: WeekDay[]; canStart: boolea
   const today = useSyncExternalStore(
     subscribe,
     () => weekdayIndex(new Date()),
-    () => -1,
+    () => -1
   )
   const todays = days.find((d) => d.day_index === today)
 

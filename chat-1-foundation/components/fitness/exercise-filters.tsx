@@ -69,7 +69,7 @@ export function ExerciseFilterControls({ filters, autoFocus }: { filters: Filter
                 'rounded-full border px-3 py-1.5 text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-300',
                 selected
                   ? 'border-sage-500 bg-sage-50 font-medium text-sage-800'
-                  : 'border-stone-200 bg-white text-slate-600 hover:border-stone-300',
+                  : 'border-stone-200 bg-white text-slate-600 hover:border-stone-300'
               )}
             >
               {label ?? 'All'}

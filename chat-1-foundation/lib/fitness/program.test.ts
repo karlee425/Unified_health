@@ -17,7 +17,7 @@ describe('targetExercisesSchema', () => {
   it('accepts a normal day', () => {
     expect(
       targetExercisesSchema.safeParse([base, { ...base, exercise_id: id2, order: 1, rir_target: null }])
-        .success,
+        .success
     ).toBe(true)
   })
 

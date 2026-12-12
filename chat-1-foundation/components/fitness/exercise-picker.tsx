@@ -85,7 +85,7 @@ export function ExercisePicker({
                         <span
                           className={cx(
                             'grid h-7 w-7 shrink-0 place-items-center rounded-full',
-                            chosen ? 'bg-sage-600 text-white' : 'bg-stone-100 text-slate-500',
+                            chosen ? 'bg-sage-600 text-white' : 'bg-stone-100 text-slate-500'
                           )}
                           aria-hidden
                         >

@@ -76,13 +76,13 @@ export function DayEditor({ programId, day, takenDays, exercises, myEquipment }:
 
   const initial = useMemo(
     () => ({ name: day.name, dayIndex: day.day_index, rows: day.targets.map(toRow) }),
-    [day],
+    [day]
   )
   const [name, setName] = useState(initial.name)
   const [dayIndex, setDayIndex] = useState(initial.dayIndex)
   const [rows, setRows] = useState<Row[]>(initial.rows)
   const [saved, setSaved] = useState(
-    JSON.stringify([initial.name, initial.dayIndex, toTargets(initial.rows)]),
+    JSON.stringify([initial.name, initial.dayIndex, toTargets(initial.rows)])
   )
   const [message, setMessage] = useState<{ tone: 'gentle' | 'info'; text: string } | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)

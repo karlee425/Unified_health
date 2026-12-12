@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { BackLink } from '@/components/back-link'
+import { CustomExerciseForm } from '@/components/fitness/custom-exercise-form'
 import { ExerciseLibrary } from '@/components/fitness/exercise-library'
 import { PageHeader } from '@/components/page-header'
 import { getExercises } from '@/lib/data/exercises'
@@ -18,7 +19,10 @@ export default async function ExerciseLibraryPage() {
     <>
       <BackLink href="/fitness">Fitness</BackLink>
       <PageHeader title="Exercise library" subtitle="Every movement you can add to a program or swap in." />
-      <ExerciseLibrary exercises={exercises} myEquipment={profile?.available_equipment ?? []} />
+      <div className="space-y-6">
+        <CustomExerciseForm />
+        <ExerciseLibrary exercises={exercises} myEquipment={profile?.available_equipment ?? []} />
+      </div>
     </>
   )
 }

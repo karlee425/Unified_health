@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Check, CloudOff, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeftRight, Check, CloudOff, Plus, Trash2 } from 'lucide-react'
 import {
   deleteSet,
   discardSession,
   finishSession,
   saveSet,
   updatePlan,
+  type SwapOption,
 } from '@/app/(app)/fitness/session/actions'
 import { ExercisePicker } from '@/components/fitness/exercise-picker'
 import { Button, Notice } from '@/components/ui/form'
@@ -21,6 +22,7 @@ import type { Equipment, UnitPreference } from '@/lib/onboarding/options'
 import { cx } from '@/lib/utils'
 import { dequeue, enqueue, readQueue, type QueuedSet } from './pending-queue'
 import { RestTimer } from './rest-timer'
+import { SwapSheet } from './swap-sheet'
 import type { LoggerItem } from './types'
 
 type Status = 'todo' | 'saving' | 'saved' | 'queued' | 'edited'
@@ -80,7 +82,7 @@ export function SessionLogger({
   const router = useRouter()
   const [plan, setPlan] = useState<PlanEntry[]>(() => items.map((i) => i.entry))
   const [rows, setRows] = useState<Record<string, Row[]>>(() =>
-    Object.fromEntries(items.map((i) => [i.entry.exercise_id, rowsFor(i)])),
+    Object.fromEntries(items.map((i) => [i.entry.exercise_id, rowsFor(i)]))
   )
   const [restEndsAt, setRestEndsAt] = useState<number | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -88,7 +90,12 @@ export function SessionLogger({
   const [queued, setQueued] = useState(0)
   const [pending, startTransition] = useTransition()
 
-  const itemsById = useMemo(() => new Map(items.map((i) => [i.entry.exercise_id, i])), [items])
+  const [swapped, setSwapped] = useState<Record<string, LoggerItem>>({})
+  const [swapping, setSwapping] = useState<PlanEntry | null>(null)
+  const itemsById = useMemo(
+    () => new Map([...Object.values(swapped), ...items].map((i) => [i.entry.exercise_id, i])),
+    [items, swapped]
+  )
   const exerciseById = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises])
 
   // When the server sends new items (after adding an exercise), give them rows.
@@ -122,7 +129,7 @@ export function SessionLogger({
       }
       setQueued(readQueue(sessionId).length)
     },
-    [sessionId, setStatus],
+    [sessionId, setStatus]
   )
 
   const flushing = useRef(false)
@@ -220,7 +227,7 @@ export function SessionLogger({
               ...change,
               status: row.status === 'saved' || row.status === 'queued' ? 'edited' : row.status,
             }
-          : row,
+          : row
       ),
     }))
   }
@@ -285,6 +292,26 @@ export function SessionLogger({
     })
   }
 
+  function swap(entry: PlanEntry, option: SwapOption) {
+    const replacement = option.item
+    const next = plan.map((p) =>
+      p.exercise_id === entry.exercise_id ? { ...replacement.entry, order: p.order } : p
+    )
+    setSwapping(null)
+    setPlan(next)
+    setSwapped((s) => ({ ...s, [replacement.entry.exercise_id]: replacement }))
+    setRows((r) => {
+      const rest = { ...r }
+      delete rest[entry.exercise_id]
+      return { ...rest, [replacement.entry.exercise_id]: rowsFor(replacement) }
+    })
+    startTransition(async () => {
+      const res = await updatePlan(sessionId, next)
+      if (res?.error) setNotice(res.error)
+      else router.refresh()
+    })
+  }
+
   /* -------------------------------------------------------- finishing */
 
   const [finishing, setFinishing] = useState(false)
@@ -292,6 +319,7 @@ export function SessionLogger({
   const [notes, setNotes] = useState('')
   const [confirmDiscard, setConfirmDiscard] = useState(false)
 
+  const planIds = useMemo(() => plan.map((p) => p.exercise_id), [plan])
   const anyLogged = Object.values(rows).some((list) => list.some((r) => r.status !== 'todo'))
 
   function finish() {
@@ -355,18 +383,34 @@ export function SessionLogger({
                 </p>
               </div>
               {!hasLogged && (
-                <button
-                  type="button"
-                  onClick={() => removeExercise(entry)}
-                  aria-label={`Remove ${exercise?.name ?? 'exercise'} from today`}
-                  className="rounded-full p-2 text-slate-400 hover:bg-stone-100 hover:text-slate-600"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden />
-                </button>
+                <span className="flex shrink-0 items-center">
+                  <button
+                    type="button"
+                    onClick={() => setSwapping(entry)}
+                    className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-sm text-sage-700 hover:bg-sage-50"
+                  >
+                    <ArrowLeftRight className="h-4 w-4" aria-hidden />
+                    Swap
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeExercise(entry)}
+                    aria-label={`Remove ${exercise?.name ?? 'exercise'} from today`}
+                    className="rounded-full p-2 text-slate-400 hover:bg-stone-100 hover:text-slate-600"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden />
+                  </button>
+                </span>
               )}
             </div>
 
             <div className="mt-2 space-y-0.5 text-xs text-slate-500">
+              {entry.original_exercise_id && (
+                <p>
+                  Swapped in for{' '}
+                  {exerciseById.get(entry.original_exercise_id)?.name ?? 'the planned exercise'}.
+                </p>
+              )}
               {item?.lastTime ? (
                 <p>
                   Last time (
@@ -404,7 +448,7 @@ export function SessionLogger({
                     key={row.id}
                     className={cx(
                       'grid grid-cols-[2rem_1fr_1fr_4rem_2.75rem] items-center gap-2 rounded-xl',
-                      done && 'bg-sage-50/60',
+                      done && 'bg-sage-50/60'
                     )}
                   >
                     <button
@@ -459,7 +503,7 @@ export function SessionLogger({
                         'grid h-10 w-10 place-items-center rounded-full transition',
                         done
                           ? 'bg-sage-600 text-white'
-                          : 'border border-stone-300 bg-white text-slate-500 hover:border-sage-500',
+                          : 'border border-stone-300 bg-white text-slate-500 hover:border-sage-500'
                       )}
                     >
                       {row.status === 'queued' ? (
@@ -565,12 +609,21 @@ export function SessionLogger({
         onDismiss={() => setRestEndsAt(null)}
       />
 
+      <SwapSheet
+        entry={swapping}
+        exerciseName={swapping ? (exerciseById.get(swapping.exercise_id)?.name ?? 'exercise') : ''}
+        planIds={planIds}
+        unit={unit}
+        onClose={() => setSwapping(null)}
+        onChoose={(option) => swapping && swap(swapping, option)}
+      />
+
       <ExercisePicker
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
         exercises={exercises}
         myEquipment={myEquipment}
-        chosenIds={new Set(plan.map((p) => p.exercise_id))}
+        chosenIds={new Set(planIds)}
         onPick={(e) => {
           addExercise(e)
           setPickerOpen(false)
