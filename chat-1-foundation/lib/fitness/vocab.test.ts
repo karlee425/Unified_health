@@ -3,8 +3,14 @@ import { describe, expect, it } from 'vitest'
 import { EQUIPMENT } from '@/lib/onboarding/options'
 import { MOVEMENT_PATTERNS, MUSCLE_GROUPS } from './vocab'
 
-const tidy = readFileSync(new URL('../../supabase/migrations/20261212000000_phase2_schema_tidy.sql', import.meta.url), 'utf8')
-const seed = readFileSync(new URL('../../supabase/migrations/20261212000100_seed_exercises.sql', import.meta.url), 'utf8')
+const tidy = readFileSync(
+  new URL('../../supabase/migrations/20261212000000_phase2_schema_tidy.sql', import.meta.url),
+  'utf8',
+)
+const seed = readFileSync(
+  new URL('../../supabase/migrations/20261212000100_seed_exercises.sql', import.meta.url),
+  'utf8',
+)
 
 /** Quoted words inside the named CHECK constraint. */
 function checkValues(name: string): string[] {
@@ -26,7 +32,11 @@ describe('fitness vocabularies match the database', () => {
 })
 
 describe('exercise seed', () => {
-  const rows = [...seed.matchAll(/^\s+\('([a-z0-9-]+)', '((?:[^']|'')+)', '([a-z_]+)', (?:array\[[^\]]*\]|'\{\}'::text\[\]), '([a-z_]+)', '([a-z]+)'/gm)]
+  const rows = [
+    ...seed.matchAll(
+      /^\s+\('([a-z0-9-]+)', '((?:[^']|'')+)', '([a-z_]+)', (?:array\[[^\]]*\]|'\{\}'::text\[\]), '([a-z_]+)', '([a-z]+)'/gm,
+    ),
+  ]
 
   it('has about 150 hand-curated movements with unique slugs', () => {
     expect(rows.length).toBeGreaterThanOrEqual(140)

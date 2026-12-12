@@ -1,37 +1,123 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { CalendarDays, ChevronRight, Dumbbell, Library, type LucideIcon } from 'lucide-react'
-import { ModulePlaceholder } from '@/components/module-placeholder'
+import { redirect } from 'next/navigation'
+import { CalendarDays, ChevronRight, Footprints, Library, type LucideIcon } from 'lucide-react'
+import { PageHeader } from '@/components/page-header'
+import { StartWorkoutButton } from '@/components/fitness/start-workout-button'
+import { WeekPlan } from '@/components/fitness/week-plan'
+import { APP_TIME_ZONE } from '@/lib/constants'
+import { getProgram, getPrograms } from '@/lib/data/programs'
+import { getCurrentUser } from '@/lib/data/session'
+import { getOpenSession, getRecentSessions } from '@/lib/data/workouts'
 
 export const metadata: Metadata = { title: 'Fitness' }
 
-export default function FitnessPage() {
+export default async function FitnessPage() {
+  const user = await getCurrentUser()
+  if (!user) redirect('/login')
+
+  const [programs, open, recent] = await Promise.all([getPrograms(), getOpenSession(), getRecentSessions(5)])
+  const activeId = programs.find((p) => p.is_active)?.id
+  const active = activeId ? await getProgram(activeId) : null
+
   return (
     <>
-      <ModulePlaceholder
-        title="Fitness"
-        subtitle="Evidence-based training that remembers where you left off."
-        phase="Phase 2"
-        icon={Dumbbell}
-        coming={[
-          'Program builder tailored to your goal and equipment',
-          'Live workout logger with your last session as the baseline',
-          'Muscle-group-aware exercise swaps',
-        ]}
-      />
-      <div className="mt-4 space-y-3">
-        <NavCard
-          href="/fitness/programs"
-          icon={CalendarDays}
-          title="Programs"
-          text="Build your training week and set targets for each exercise."
-        />
-        <NavCard
-          href="/fitness/exercises"
-          icon={Library}
-          title="Exercise library"
-          text="Search movements by name, muscle or equipment."
-        />
+      <PageHeader title="Fitness" subtitle="Evidence-based training that remembers where you left off." />
+
+      <div className="space-y-8">
+        {open && (
+          <Link
+            href={`/fitness/session/${open.id}`}
+            className="flex items-center gap-4 rounded-3xl border border-sage-300 bg-white p-5 shadow-sm transition hover:border-sage-400"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-medium uppercase tracking-wide text-sage-700">
+                In progress
+              </span>
+              <span className="block text-base font-semibold text-slate-800">{open.workout_name}</span>
+              <span className="block text-sm text-slate-500">Pick up where you left off.</span>
+            </span>
+            <ChevronRight className="h-5 w-5 text-stone-400" aria-hidden />
+          </Link>
+        )}
+
+        <section className="space-y-3">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-base font-semibold text-slate-800">{active ? active.name : 'This week'}</h2>
+            {active && (
+              <Link href={`/fitness/programs/${active.id}`} className="text-sm text-sage-700 hover:underline">
+                Edit
+              </Link>
+            )}
+          </div>
+          {active && active.days.length > 0 ? (
+            <WeekPlan
+              canStart={!open}
+              days={active.days.map((d) => ({
+                id: d.id,
+                day_index: d.day_index,
+                name: d.name,
+                exerciseCount: d.targets.length,
+              }))}
+            />
+          ) : (
+            <div className="rounded-3xl border border-stone-200 bg-white p-5 text-sm text-slate-600">
+              {active ? 'Your program has no training days yet. ' : 'No program yet. '}
+              <Link
+                href={active ? `/fitness/programs/${active.id}` : '/fitness/programs'}
+                className="text-sage-700 underline"
+              >
+                {active ? 'Add a day' : 'Build one'}
+              </Link>
+              , or start a one-off workout below.
+            </div>
+          )}
+          {!open && (
+            <StartWorkoutButton programWorkoutId={null} label="Start an empty workout" variant="secondary" />
+          )}
+        </section>
+
+        {recent.length > 0 && (
+          <section className="space-y-3">
+            <h2 className="text-base font-semibold text-slate-800">Recent workouts</h2>
+            <ul className="divide-y divide-stone-100 overflow-hidden rounded-3xl border border-stone-200 bg-white">
+              {recent.map((s) => (
+                <li key={s.id}>
+                  <Link
+                    href={`/fitness/session/${s.id}`}
+                    className="flex items-center gap-3 px-4 py-3 hover:bg-stone-50"
+                  >
+                    <span className="flex-1 truncate text-sm text-slate-800">{s.workout_name}</span>
+                    <span className="text-xs text-slate-500">
+                      {new Date(s.started_at).toLocaleDateString('en-US', {
+                        weekday: 'short',
+                        month: 'short',
+                        day: 'numeric',
+                        timeZone: APP_TIME_ZONE,
+                      })}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <div className="space-y-3">
+          <NavCard
+            href="/fitness/programs"
+            icon={CalendarDays}
+            title="Programs"
+            text="Build your training week and set targets for each exercise."
+          />
+          <NavCard href="/fitness/runs" icon={Footprints} title="Runs" text="Log a run and see your pace." />
+          <NavCard
+            href="/fitness/exercises"
+            icon={Library}
+            title="Exercise library"
+            text="Search movements by name, muscle or equipment."
+          />
+        </div>
       </div>
     </>
   )
