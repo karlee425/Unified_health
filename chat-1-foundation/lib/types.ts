@@ -6,7 +6,7 @@ import type {
   UnitPreference,
 } from '@/lib/onboarding/options'
 
-/** Row shape of public.user_profiles (see supabase/migrations/0001_user_profiles.sql). */
+/** Row shape of public.user_profiles (see supabase/migrations/20261211000000_baseline_live_schema.sql). */
 export interface UserProfile {
   user_id: string
   full_name: string | null
