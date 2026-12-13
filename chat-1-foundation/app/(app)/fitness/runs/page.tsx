@@ -25,6 +25,12 @@ export default async function RunsPage() {
       <div className="space-y-8">
         <RunForm unit={unit} />
 
+        {runs.length === 0 && (
+          <p className="rounded-2xl border border-stone-200 bg-white px-4 py-5 text-sm text-slate-600">
+            No runs yet. Log your first one above and it will show up here with its pace.
+          </p>
+        )}
+
         {runs.length > 0 && (
           <section className="space-y-3">
             <h2 className="text-base font-semibold text-slate-800">Recent runs</h2>
