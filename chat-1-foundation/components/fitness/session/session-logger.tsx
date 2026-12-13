@@ -430,7 +430,7 @@ export function SessionLogger({
               {item && item.suggestion.reason !== 'none' && <p>{REASON_TEXT[item.suggestion.reason]}</p>}
             </div>
 
-            <div className="mt-3 grid grid-cols-[2rem_1fr_1fr_4rem_2.75rem] items-end gap-2 text-xs text-slate-500">
+            <div className="mt-3 grid grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,1fr)_3.5rem_2.5rem] items-end gap-1.5 sm:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_4rem_2.75rem] sm:gap-2 text-xs text-slate-500">
               <span>Set</span>
               <span>{unitText}</span>
               <span>Reps</span>
@@ -447,7 +447,7 @@ export function SessionLogger({
                   <li
                     key={row.id}
                     className={cx(
-                      'grid grid-cols-[2rem_1fr_1fr_4rem_2.75rem] items-center gap-2 rounded-xl',
+                      'grid grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,1fr)_3.5rem_2.5rem] items-center gap-1.5 rounded-xl sm:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_4rem_2.75rem] sm:gap-2',
                       done && 'bg-sage-50/60'
                     )}
                   >
