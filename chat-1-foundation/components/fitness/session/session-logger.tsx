@@ -13,6 +13,7 @@ import {
 } from '@/app/(app)/fitness/session/actions'
 import { ExercisePicker } from '@/components/fitness/exercise-picker'
 import { Button, Notice } from '@/components/ui/form'
+import { APP_TIME_ZONE } from '@/lib/constants'
 import { fromDisplay, unitLabel } from '@/lib/fitness/load'
 import { DEFAULT_TARGET } from '@/lib/fitness/program'
 import { REASON_TEXT } from '@/lib/fitness/progression'
@@ -414,9 +415,10 @@ export function SessionLogger({
               {item?.lastTime ? (
                 <p>
                   Last time (
-                  {new Date(item.lastTime.date).toLocaleDateString(undefined, {
+                  {new Date(item.lastTime.date).toLocaleDateString('en-US', {
                     month: 'short',
                     day: 'numeric',
+                    timeZone: APP_TIME_ZONE,
                   })}
                   ):{' '}
                   {item.lastTime.sets.map((s) => `${s.load === null ? 'BW' : s.load} × ${s.reps}`).join(', ')}

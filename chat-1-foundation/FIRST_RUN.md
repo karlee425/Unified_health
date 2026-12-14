@@ -28,7 +28,7 @@ Then open http://localhost:3000.
 ## First workout
 
 1. Fitness > Programs > Build your first program. Add a day for each weekday you train, then add exercises with sets and a rep range.
-2. Press **Make this my current program**.
+2. Your first program becomes your current program on its own. For any later program, press **Make this my current program**.
 3. Fitness now shows today's workout. Press **Start workout**, then log each set (weight, reps, reps in reserve) and tap the check.
 4. Tap **Swap** on an exercise, before you log its first set, if a machine is taken.
 5. Press **Finish workout** when you're done. Next time, the app suggests the weight or reps for each exercise.
@@ -36,5 +36,5 @@ Then open http://localhost:3000.
 
 ## If something goes wrong
 
-- Sign-in link says it expired: request a new one from `/login`; the redirect URL in step 4 above must match exactly.
+- Sign-in link says it expired: first just try signing in. Some mail providers (Gmail included) open links to scan them, which uses up the one-time link but still confirms the email. If sign-in says the email isn't confirmed, request a new link from `/login`; the redirect URL in step 4 above must match exactly.
 - Sets show a cloud icon: they're saved on the phone and retry when the connection comes back.
