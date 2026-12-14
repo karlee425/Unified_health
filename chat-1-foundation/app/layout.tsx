@@ -6,6 +6,10 @@ import './globals.css'
 export const metadata: Metadata = {
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description: APP_DESCRIPTION,
+  applicationName: APP_NAME,
+  // Opened from the iPhone home screen, run full screen with the app's short name under the icon.
+  appleWebApp: { capable: true, title: 'Wellness', statusBarStyle: 'default' },
+  formatDetection: { telephone: false },
 }
 
 export const viewport: Viewport = {

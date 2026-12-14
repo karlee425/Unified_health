@@ -9,6 +9,8 @@ export interface ProgramSummary {
   goal: PrimaryGoal | null
   split_type: SplitType | null
   is_active: boolean
+  /** 'trainer' when the personal trainer generated it. */
+  source: 'manual' | 'trainer'
   created_at: string
   day_count: number
 }
@@ -29,7 +31,7 @@ export const getPrograms = cache(async (): Promise<ProgramSummary[]> => {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('workout_programs')
-    .select('id, name, goal, split_type, is_active, created_at, program_workouts(count)')
+    .select('id, name, goal, split_type, is_active, source, created_at, program_workouts(count)')
     .order('is_active', { ascending: false })
     .order('created_at', { ascending: false })
 
@@ -49,7 +51,7 @@ export const getProgram = cache(async (id: string): Promise<ProgramDetail | null
   const { data, error } = await supabase
     .from('workout_programs')
     .select(
-      'id, name, goal, split_type, is_active, created_at, program_workouts(id, day_index, name, target_exercises)'
+      'id, name, goal, split_type, is_active, source, created_at, program_workouts(id, day_index, name, target_exercises)'
     )
     .eq('id', id)
     .maybeSingle()
