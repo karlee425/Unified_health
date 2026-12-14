@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { CalendarDays, ChevronRight, Footprints, Library, type LucideIcon } from 'lucide-react'
+import { CalendarDays, ChevronRight, Footprints, Library, Sparkles, type LucideIcon } from 'lucide-react'
 import { PageHeader } from '@/components/page-header'
 import { StartWorkoutButton } from '@/components/fitness/start-workout-button'
 import { WeekPlan } from '@/components/fitness/week-plan'
@@ -63,12 +63,21 @@ export default async function FitnessPage() {
           ) : (
             <div className="rounded-3xl border border-stone-200 bg-white p-5 text-sm text-slate-600">
               {active ? 'Your program has no training days yet. ' : 'No program yet. '}
-              <Link
-                href={active ? `/fitness/programs/${active.id}` : '/fitness/programs'}
-                className="text-sage-700 underline"
-              >
-                {active ? 'Add a day' : 'Build one'}
-              </Link>
+              {active ? (
+                <Link href={`/fitness/programs/${active.id}`} className="text-sage-700 underline">
+                  Add a day
+                </Link>
+              ) : (
+                <>
+                  <Link href="/fitness/trainer" className="text-sage-700 underline">
+                    Let your trainer build one
+                  </Link>{' '}
+                  or{' '}
+                  <Link href="/fitness/programs" className="text-sage-700 underline">
+                    build your own
+                  </Link>
+                </>
+              )}
               , or start a one-off workout below.
             </div>
           )}
@@ -104,6 +113,16 @@ export default async function FitnessPage() {
         )}
 
         <div className="space-y-3">
+          <NavCard
+            href="/fitness/trainer"
+            icon={Sparkles}
+            title="Personal trainer"
+            text={
+              active?.source === 'trainer'
+                ? 'See why your plan looks the way it does, or rebuild it.'
+                : 'Get a plan built from your goal, schedule and equipment.'
+            }
+          />
           <NavCard
             href="/fitness/programs"
             icon={CalendarDays}
