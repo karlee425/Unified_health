@@ -1,15 +1,16 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { BookOpen, ChevronLeft, ChevronRight, Hand, Target } from 'lucide-react'
+import { BookOpen, CalendarDays, ChevronLeft, ChevronRight, Hand, Target } from 'lucide-react'
 import { PageHeader } from '@/components/page-header'
 import { DayLog } from '@/components/nutrition/day-log'
 import { DaySummary } from '@/components/nutrition/day-summary'
+import { PlannedMeal } from '@/components/nutrition/planned-meal'
 import { QuickLog } from '@/components/nutrition/quick-log'
 import { isAiConfigured } from '@/lib/ai/meal-estimate'
 import { APP_TIME_ZONE } from '@/lib/constants'
-import { getDailyTotals, getFoodLogs, getSavedMeals } from '@/lib/data/food'
-import { getCurrentUser } from '@/lib/data/session'
+import { getDailyTotals, getFoodLogs, getMealPlan, getSavedMeals } from '@/lib/data/food'
+import { getCurrentProfile, getCurrentUser } from '@/lib/data/session'
 import { getNutritionTargets } from '@/lib/data/trainer'
 import {
   addDays,
@@ -18,10 +19,12 @@ import {
   sumMacros,
   suggestTopUps,
   targetsAsPortions,
+  MEAL_SLOTS,
   todayIn,
   weeklyCheck,
   type MealSlot,
 } from '@/lib/nutrition/logging'
+import { weekStartOf } from '@/lib/nutrition/meal-plan'
 
 export const metadata: Metadata = { title: 'Nutrition' }
 
@@ -52,12 +55,17 @@ export default async function NutritionTodayPage({ searchParams }: { searchParam
   const date = pickDate((await searchParams).date, today)
   const isToday = date === today
 
-  const [targets, logs, savedMeals, week] = await Promise.all([
+  const planWeek = weekStartOf(date)
+  const [targets, logs, savedMeals, week, plan] = await Promise.all([
     getNutritionTargets(),
     getFoodLogs(date),
     getSavedMeals(),
     getDailyTotals(date, 7),
+    getMealPlan(planWeek),
   ])
+  const profile = await getCurrentProfile(user.id)
+  const planDayIndex = plan ? plan.days.findIndex((d) => d.date === date) : -1
+  const planDay = planDayIndex >= 0 ? plan!.days[planDayIndex] : null
 
   const eaten = sumMacros(logs)
   const left = targets ? remaining(targets, eaten) : null
@@ -115,6 +123,32 @@ export default async function NutritionTodayPage({ searchParams }: { searchParam
                     {t.protein_g} g · {t.calories} kcal
                   </span>
                 </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {planDay && (
+          <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm md:p-6">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="text-base font-semibold text-slate-800">On the plan</h2>
+              <Link href="/nutrition/week" className="text-sm text-sage-700 hover:text-sage-800">
+                Whole week
+              </Link>
+            </div>
+            <p className="text-sm text-slate-500">Ate it? Tap Log. Ate something else? Log that below instead.</p>
+            <ul className="mt-1 divide-y divide-stone-100">
+              {MEAL_SLOTS.map((slot) => (
+                <PlannedMeal
+                  key={slot}
+                  weekStart={planWeek}
+                  day={planDayIndex}
+                  slot={slot}
+                  item={planDay.meals[slot].item}
+                  canSwap={false}
+                  canLog
+                  imperial={profile?.unit_preference !== 'metric'}
+                />
               ))}
             </ul>
           </section>
@@ -184,6 +218,20 @@ export default async function NutritionTodayPage({ searchParams }: { searchParam
             <span className="min-w-0">
               <span className="block text-sm font-semibold text-slate-800">Targets and meal guidance</span>
               <span className="block text-sm text-slate-500">How your numbers were set, and a sample day</span>
+            </span>
+          </Link>
+          <Link
+            href="/nutrition/week"
+            className="flex items-center gap-3 rounded-3xl border border-stone-200 bg-white p-4 shadow-sm transition hover:border-stone-300"
+          >
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-sage-100 text-sage-700">
+              <CalendarDays className="h-5 w-5" aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-slate-800">Meal plan</span>
+              <span className="block text-sm text-slate-500">
+                {plan ? 'This week, with a grocery list' : 'Plan the week and get a grocery list'}
+              </span>
             </span>
           </Link>
           <Link

@@ -1,6 +1,8 @@
 import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
+import { getNutritionTargets } from '@/lib/data/trainer'
 import { addDays, sumMacros, type DayTotal, type EntryMethod, type MealSlot } from '@/lib/nutrition/logging'
+import { weekPlanSchema, type PlanInputs, type WeekPlan } from '@/lib/nutrition/meal-plan'
 
 export interface FoodLog {
   id: string
@@ -146,3 +148,52 @@ export const getRecipe = cache(async (id: string): Promise<Recipe | null> => {
   }
   return data ? toRecipe(data) : null
 })
+
+/** The stored plan for a week, or null. Malformed rows are treated as missing. */
+export const getMealPlan = cache(async (weekStart: string): Promise<WeekPlan | null> => {
+  const supabase = await createClient()
+  const { data, error } = await supabase.from('meal_plans').select('plan').eq('week_start', weekStart).maybeSingle()
+  if (error) {
+    console.error('[food] meal plan load failed:', error.message)
+    return null
+  }
+  if (!data) return null
+  const parsed = weekPlanSchema.safeParse(data.plan)
+  if (!parsed.success) {
+    console.error('[food] stored meal plan is malformed for', weekStart)
+    return null
+  }
+  return parsed.data
+})
+
+/** Everything the planner needs: targets, recipes and saved meals. */
+export async function getPlanInputs(): Promise<PlanInputs | null> {
+  const [targets, recipes, savedMeals] = await Promise.all([getNutritionTargets(), getRecipes(), getSavedMeals()])
+  if (!targets) return null
+  return {
+    targets,
+    recipes: recipes.map((r) => ({
+      id: r.id,
+      name: r.name,
+      total_servings: r.total_servings,
+      per_serving: {
+        calories: r.per_serving_calories,
+        protein_g: r.per_serving_protein_g,
+        carbs_g: r.per_serving_carbs_g,
+        fats_g: r.per_serving_fats_g,
+      },
+    })),
+    savedMeals: savedMeals.map((m) => ({
+      id: m.id,
+      name: m.name,
+      meal_slot: m.meal_slot,
+      totals: {
+        calories: m.total_calories,
+        protein_g: m.total_protein_g,
+        carbs_g: m.total_carbs_g,
+        fats_g: m.total_fats_g,
+      },
+      items: m.items.map((i) => i.food_name),
+    })),
+  }
+}
