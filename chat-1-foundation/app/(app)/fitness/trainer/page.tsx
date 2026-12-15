@@ -237,7 +237,7 @@ export default async function TrainerPage({ searchParams }: { searchParams: Prom
             </Link>
 
             <Link
-              href="/fitness/trainer/chat"
+              href="/coach"
               className="flex items-center gap-4 rounded-3xl border border-sage-200 bg-sage-50 p-5 shadow-sm transition hover:border-sage-300"
             >
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-sage-700">
@@ -246,7 +246,7 @@ export default async function TrainerPage({ searchParams }: { searchParams: Prom
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold text-slate-800">Talk to your trainer</span>
                 <span className="block text-sm text-slate-500">
-                  Ask why, or ask for a change. You approve anything before it touches your plan.
+                  Send your week to your coach in Claude. Changes it suggests come back here for you to approve.
                 </span>
               </span>
               <ChevronRight className="h-5 w-5 text-stone-400" aria-hidden />

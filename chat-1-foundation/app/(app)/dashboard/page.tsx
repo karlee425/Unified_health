@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, MessageCircle } from 'lucide-react'
 import { PageHeader } from '@/components/page-header'
 import { NAV_ITEMS } from '@/components/nav/nav-items'
 import { getCurrentProfile, getCurrentUser } from '@/lib/data/session'
@@ -32,6 +32,22 @@ export default async function DashboardPage() {
           Once a wearable is connected, a short summary of your recovery, training and nutrition will show up here each morning.
         </p>
       </section>
+
+      <Link
+        href="/coach"
+        className="group mb-6 flex items-center gap-4 rounded-3xl border border-stone-200 bg-white p-5 shadow-sm transition hover:border-sage-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-300"
+      >
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sage-100 text-sage-700">
+          <MessageCircle className="h-5 w-5" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-slate-800">Coach</span>
+          <span className="mt-0.5 block text-sm text-slate-500">
+            Send your week to your trainer and nutritionist in Claude, and bring their changes back.
+          </span>
+        </span>
+        <ArrowRight className="h-4 w-4 shrink-0 text-stone-400 transition group-hover:text-sage-600" aria-hidden />
+      </Link>
 
       <div className="grid gap-4 sm:grid-cols-2">
         {NAV_ITEMS.filter((item) => item.href !== '/dashboard').map(({ href, label, icon: Icon }) => (
