@@ -1,6 +1,8 @@
 import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
+import { getNutritionTargets } from '@/lib/data/trainer'
 import { addDays, sumMacros, type DayTotal, type EntryMethod, type MealSlot } from '@/lib/nutrition/logging'
+import { weekPlanSchema, type PlanInputs, type WeekPlan } from '@/lib/nutrition/meal-plan'
 
 export interface FoodLog {
   id: string
@@ -99,3 +101,99 @@ export const getSavedMeals = cache(async (): Promise<SavedMeal[]> => {
     total_fats_g: num(r.total_fats_g),
   })) as SavedMeal[]
 })
+
+export interface Recipe {
+  id: string
+  name: string
+  total_servings: number
+  ingredients: Array<{ name: string; amount: string; calories: number; protein_g: number; carbs_g: number; fats_g: number }>
+  per_serving_calories: number
+  per_serving_protein_g: number
+  per_serving_carbs_g: number
+  per_serving_fats_g: number
+  updated_at: string
+}
+
+const RECIPE_COLUMNS =
+  'id, name, total_servings, ingredients, per_serving_calories, per_serving_protein_g, per_serving_carbs_g, per_serving_fats_g, updated_at'
+
+function toRecipe(r: Record<string, unknown>): Recipe {
+  return {
+    ...(r as unknown as Recipe),
+    total_servings: num(r.total_servings),
+    per_serving_calories: num(r.per_serving_calories),
+    per_serving_protein_g: num(r.per_serving_protein_g),
+    per_serving_carbs_g: num(r.per_serving_carbs_g),
+    per_serving_fats_g: num(r.per_serving_fats_g),
+  }
+}
+
+/** The user's recipes, most recently changed first. */
+export const getRecipes = cache(async (): Promise<Recipe[]> => {
+  const supabase = await createClient()
+  const { data, error } = await supabase.from('recipes').select(RECIPE_COLUMNS).order('updated_at', { ascending: false })
+  if (error) {
+    console.error('[food] recipes load failed:', error.message)
+    return []
+  }
+  return (data ?? []).map(toRecipe)
+})
+
+export const getRecipe = cache(async (id: string): Promise<Recipe | null> => {
+  const supabase = await createClient()
+  const { data, error } = await supabase.from('recipes').select(RECIPE_COLUMNS).eq('id', id).maybeSingle()
+  if (error) {
+    console.error('[food] recipe load failed:', error.message)
+    return null
+  }
+  return data ? toRecipe(data) : null
+})
+
+/** The stored plan for a week, or null. Malformed rows are treated as missing. */
+export const getMealPlan = cache(async (weekStart: string): Promise<WeekPlan | null> => {
+  const supabase = await createClient()
+  const { data, error } = await supabase.from('meal_plans').select('plan').eq('week_start', weekStart).maybeSingle()
+  if (error) {
+    console.error('[food] meal plan load failed:', error.message)
+    return null
+  }
+  if (!data) return null
+  const parsed = weekPlanSchema.safeParse(data.plan)
+  if (!parsed.success) {
+    console.error('[food] stored meal plan is malformed for', weekStart)
+    return null
+  }
+  return parsed.data
+})
+
+/** Everything the planner needs: targets, recipes and saved meals. */
+export async function getPlanInputs(): Promise<PlanInputs | null> {
+  const [targets, recipes, savedMeals] = await Promise.all([getNutritionTargets(), getRecipes(), getSavedMeals()])
+  if (!targets) return null
+  return {
+    targets,
+    recipes: recipes.map((r) => ({
+      id: r.id,
+      name: r.name,
+      total_servings: r.total_servings,
+      per_serving: {
+        calories: r.per_serving_calories,
+        protein_g: r.per_serving_protein_g,
+        carbs_g: r.per_serving_carbs_g,
+        fats_g: r.per_serving_fats_g,
+      },
+    })),
+    savedMeals: savedMeals.map((m) => ({
+      id: m.id,
+      name: m.name,
+      meal_slot: m.meal_slot,
+      totals: {
+        calories: m.total_calories,
+        protein_g: m.total_protein_g,
+        carbs_g: m.total_carbs_g,
+        fats_g: m.total_fats_g,
+      },
+      items: m.items.map((i) => i.food_name),
+    })),
+  }
+}

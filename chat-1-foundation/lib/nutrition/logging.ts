@@ -16,7 +16,7 @@ export const MEAL_SLOT_LABELS: Record<MealSlot, string> = {
   snack: 'Snacks',
 }
 
-export const ENTRY_METHODS = ['nlp_text', 'hand_portion', 'saved_meal', 'quick_add'] as const
+export const ENTRY_METHODS = ['nlp_text', 'hand_portion', 'saved_meal', 'quick_add', 'recipe_portion', 'meal_plan'] as const
 export type EntryMethod = (typeof ENTRY_METHODS)[number]
 
 export interface MacroTotals {

@@ -1,6 +1,6 @@
-import Anthropic from '@anthropic-ai/sdk'
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
 import { z } from 'zod'
+import { AI_MODEL, aiErrorMessage, getClient, isAiConfigured } from './client'
 import { reconcileCalories, type FoodEntryInput } from '@/lib/nutrition/logging'
 
 /**
@@ -12,7 +12,7 @@ import { reconcileCalories, type FoodEntryInput } from '@/lib/nutrition/logging'
  * Server-only: reads ANTHROPIC_API_KEY.
  */
 
-export const MEAL_MODEL = 'claude-opus-5-5'
+export { isAiConfigured }
 
 /** What Claude returns. No numeric bounds here: those are enforced in normalizeEstimate. */
 export const mealEstimateSchema = z.object({
@@ -75,16 +75,6 @@ export function normalizeEstimate(raw: RawMealEstimate): MealEstimate | { error:
   return { entries, confidence: CONFIDENCE_SCORE[raw.confidence], note: raw.note.trim().slice(0, 300) }
 }
 
-export function isAiConfigured(): boolean {
-  return Boolean(process.env.ANTHROPIC_API_KEY)
-}
-
-let client: Anthropic | null = null
-function getClient(): Anthropic {
-  client ??= new Anthropic({ timeout: 60_000, maxRetries: 2 })
-  return client
-}
-
 export async function estimateMeal(description: string): Promise<MealEstimate | { error: string }> {
   if (!isAiConfigured()) {
     return { error: 'Meal estimates are not switched on yet. Use portions or a saved meal for now.' }
@@ -92,7 +82,7 @@ export async function estimateMeal(description: string): Promise<MealEstimate | 
 
   try {
     const response = await getClient().beta.messages.parse({
-      model: MEAL_MODEL,
+      model: AI_MODEL,
       max_tokens: 4000,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
@@ -109,18 +99,6 @@ export async function estimateMeal(description: string): Promise<MealEstimate | 
     }
     return normalizeEstimate(response.parsed_output)
   } catch (error) {
-    if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
-      console.error('[ai] meal estimate auth failed:', error.message)
-      return { error: 'Meal estimates are not set up correctly yet. Use portions or a saved meal for now.' }
-    }
-    if (error instanceof Anthropic.RateLimitError) {
-      return { error: 'Too many estimates at once. Give it a minute and try again.' }
-    }
-    if (error instanceof Anthropic.APIError) {
-      console.error(`[ai] meal estimate failed (${error.status}):`, error.message)
-    } else {
-      console.error('[ai] meal estimate failed:', error)
-    }
-    return { error: "The estimate didn't come through just now. Please try again." }
+    return { error: aiErrorMessage(error, 'meal estimate') }
   }
 }
