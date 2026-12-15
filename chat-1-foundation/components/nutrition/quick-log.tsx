@@ -191,8 +191,8 @@ function DescribeTab({ date, slot, aiEnabled, onDone, onError }: TabProps & { ai
       ) : (
         <div className="space-y-2">
           <Notice tone="info">
-            Describing a meal in your own words switches on once the AI key is added. Hand portions and saved meals
-            work now, or enter the numbers yourself.
+            Describe the meal to your Claude Coach (words or a photo) and enter its numbers here. Hand portions and saved
+            meals work too.
           </Notice>
           {rows.length === 0 && (
             <Button variant="secondary" onClick={() => setRows([blankRow()])}>

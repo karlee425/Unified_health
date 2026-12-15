@@ -17,6 +17,12 @@ describe('parseChangeBlock', () => {
     expect(changes[1]).toMatchObject({ op: 'set_prescription', sets: 3, rep_min: 8, rep_max: 12 })
   })
 
+  it('gives the Project all three roles and the crisis line', () => {
+    for (const part of ['As my nutritionist', 'As my reflection companion', 'listen, gentle', 'Total:', '988']) {
+      expect(PROJECT_INSTRUCTIONS).toContain(part)
+    }
+  })
+
   it('finds the block inside a full reply and accepts weekday names', () => {
     const reply = `Great week! Let's ease the knees.\n\n\`\`\`${CHANGE_FENCE}\n{"changes":[{"op":"set_run","day":"Sunday","run_kind":"long"},{"op":"move_day","day":"Tue","to_day":"Wednesday"}]}\n\`\`\`\nApprove it in the app.`
     const changes = ok(reply)
