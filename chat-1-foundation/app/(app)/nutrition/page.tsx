@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { ChevronLeft, ChevronRight, Hand, Target } from 'lucide-react'
+import { BookOpen, ChevronLeft, ChevronRight, Hand, Target } from 'lucide-react'
 import { PageHeader } from '@/components/page-header'
 import { DayLog } from '@/components/nutrition/day-log'
 import { DaySummary } from '@/components/nutrition/day-summary'
@@ -184,6 +184,18 @@ export default async function NutritionTodayPage({ searchParams }: { searchParam
             <span className="min-w-0">
               <span className="block text-sm font-semibold text-slate-800">Targets and meal guidance</span>
               <span className="block text-sm text-slate-500">How your numbers were set, and a sample day</span>
+            </span>
+          </Link>
+          <Link
+            href="/nutrition/recipes"
+            className="flex items-center gap-3 rounded-3xl border border-stone-200 bg-white p-4 shadow-sm transition hover:border-stone-300"
+          >
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-sage-100 text-sage-700">
+              <BookOpen className="h-5 w-5" aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-slate-800">Recipes</span>
+              <span className="block text-sm text-slate-500">How much of a dish fits each meal</span>
             </span>
           </Link>
           {hands && (

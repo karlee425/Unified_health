@@ -99,3 +99,50 @@ export const getSavedMeals = cache(async (): Promise<SavedMeal[]> => {
     total_fats_g: num(r.total_fats_g),
   })) as SavedMeal[]
 })
+
+export interface Recipe {
+  id: string
+  name: string
+  total_servings: number
+  ingredients: Array<{ name: string; amount: string; calories: number; protein_g: number; carbs_g: number; fats_g: number }>
+  per_serving_calories: number
+  per_serving_protein_g: number
+  per_serving_carbs_g: number
+  per_serving_fats_g: number
+  updated_at: string
+}
+
+const RECIPE_COLUMNS =
+  'id, name, total_servings, ingredients, per_serving_calories, per_serving_protein_g, per_serving_carbs_g, per_serving_fats_g, updated_at'
+
+function toRecipe(r: Record<string, unknown>): Recipe {
+  return {
+    ...(r as unknown as Recipe),
+    total_servings: num(r.total_servings),
+    per_serving_calories: num(r.per_serving_calories),
+    per_serving_protein_g: num(r.per_serving_protein_g),
+    per_serving_carbs_g: num(r.per_serving_carbs_g),
+    per_serving_fats_g: num(r.per_serving_fats_g),
+  }
+}
+
+/** The user's recipes, most recently changed first. */
+export const getRecipes = cache(async (): Promise<Recipe[]> => {
+  const supabase = await createClient()
+  const { data, error } = await supabase.from('recipes').select(RECIPE_COLUMNS).order('updated_at', { ascending: false })
+  if (error) {
+    console.error('[food] recipes load failed:', error.message)
+    return []
+  }
+  return (data ?? []).map(toRecipe)
+})
+
+export const getRecipe = cache(async (id: string): Promise<Recipe | null> => {
+  const supabase = await createClient()
+  const { data, error } = await supabase.from('recipes').select(RECIPE_COLUMNS).eq('id', id).maybeSingle()
+  if (error) {
+    console.error('[food] recipe load failed:', error.message)
+    return null
+  }
+  return data ? toRecipe(data) : null
+})
