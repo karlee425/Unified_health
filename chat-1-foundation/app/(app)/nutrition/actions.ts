@@ -41,6 +41,6 @@ export async function recalculateTargets(): Promise<NutritionActionResult> {
     return { error: "Your targets didn't save just now. Try again in a moment." }
   }
 
-  revalidatePath('/nutrition')
+  revalidatePath('/nutrition', 'layout')
   revalidatePath('/fitness/trainer')
 }
