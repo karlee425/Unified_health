@@ -68,7 +68,7 @@ export default async function CoachPage() {
     <>
       <PageHeader
         title="Coach"
-        subtitle="Your trainer and nutritionist live in a Claude Project. Send them your week, and bring their changes back here."
+        subtitle="Your trainer, nutritionist and reflection companion live in a Claude Project. Send them your week, and bring their changes back here."
       />
       <CoachPanel
         summaries={{ 7: buildSummary({ ...base, days: 7 }), 28: buildSummary({ ...base, days: 28 }) }}
@@ -78,7 +78,7 @@ export default async function CoachPage() {
       />
       <p className="mt-6 text-xs text-slate-500">
         General fitness and nutrition guidance, not medical advice. If something hurts, stop and check with a doctor
-        or physical therapist.
+        or physical therapist. If you’re struggling or feel unsafe, call or text 988.
       </p>
     </>
   )
