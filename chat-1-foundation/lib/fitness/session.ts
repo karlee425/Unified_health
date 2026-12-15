@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { LIMITS, repRangeIsOrdered, targetExerciseFields } from './program'
+import { LIMITS, normalizeSupersets, repRangeIsOrdered, targetExerciseFields } from './program'
 
 /**
  * A running session keeps its own copy of the plan (workout_sessions.planned_exercises).
@@ -20,12 +20,14 @@ export const planSchema = z
 
 export function parsePlan(value: unknown): PlanEntry[] {
   if (!Array.isArray(value)) return []
-  return value
-    .map((v) => planEntrySchema.safeParse(v))
-    .flatMap((r) => (r.success ? [r.data] : []))
-    .sort((a, b) => a.order - b.order)
-    .filter((t, i, all) => all.findIndex((o) => o.exercise_id === t.exercise_id) === i)
-    .map((t, i) => ({ ...t, order: i }))
+  return normalizeSupersets(
+    value
+      .map((v) => planEntrySchema.safeParse(v))
+      .flatMap((r) => (r.success ? [r.data] : []))
+      .sort((a, b) => a.order - b.order)
+      .filter((t, i, all) => all.findIndex((o) => o.exercise_id === t.exercise_id) === i)
+      .map((t, i) => ({ ...t, order: i }))
+  )
 }
 
 export const SET_TYPES = ['warmup', 'working', 'drop'] as const

@@ -23,10 +23,10 @@ const subscribe = () => () => {}
 const field =
   'w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-slate-800 shadow-sm focus:border-sage-500 focus:outline-none focus:ring-2 focus:ring-sage-200'
 
-export function RunForm({ unit }: { unit: UnitPreference }) {
+export function RunForm({ unit, initialKind = 'easy' }: { unit: UnitPreference; initialKind?: RunKind }) {
   const today = useSyncExternalStore(subscribe, localToday, () => '')
   const [date, setDate] = useState<string | null>(null)
-  const [kind, setKind] = useState<RunKind>('easy')
+  const [kind, setKind] = useState<RunKind>(initialKind)
   const [distance, setDistance] = useState('')
   const [time, setTime] = useState('')
   const [rpe, setRpe] = useState('')

@@ -1,13 +1,15 @@
 import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import type { PrimaryGoal } from '@/lib/onboarding/options'
-import type { Emphasis, ExperienceLevel, SessionMinutes } from '@/lib/trainer/options'
+import { runScheduleSchema, type Emphasis, type ExperienceLevel, type PlannedRun, type SessionMinutes } from '@/lib/trainer/options'
 
 export interface TrainerPreferences {
   experience: ExperienceLevel
   emphasis: Emphasis
   session_minutes: SessionMinutes
   training_days: number[]
+  functional_day: number | null
+  runs: PlannedRun[]
   updated_at: string
 }
 
@@ -28,13 +30,15 @@ export const getTrainerPreferences = cache(async (): Promise<TrainerPreferences 
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('trainer_preferences')
-    .select('experience, emphasis, session_minutes, training_days, updated_at')
+    .select('experience, emphasis, session_minutes, training_days, functional_day, runs, updated_at')
     .maybeSingle()
   if (error) {
     console.error('[trainer] preferences load failed:', error.message)
     return null
   }
-  return data as TrainerPreferences | null
+  if (!data) return null
+  const runs = runScheduleSchema.safeParse(data.runs)
+  return { ...(data as Omit<TrainerPreferences, 'runs'>), runs: runs.success ? runs.data : [] }
 })
 
 /** The newest nutrition targets row, or null if none yet. */

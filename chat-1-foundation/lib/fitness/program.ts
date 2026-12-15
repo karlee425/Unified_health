@@ -48,6 +48,10 @@ export const DEFAULT_TARGET = {
   rest_sec: 120,
 } as const
 
+/** Superset letters. Two neighbouring exercises with the same letter are done back to back. */
+export const SUPERSET_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'] as const
+export type SupersetLabel = (typeof SUPERSET_LABELS)[number]
+
 export const targetExerciseFields = z.object({
   exercise_id: z.uuid(),
   order: z.int().min(0),
@@ -56,6 +60,7 @@ export const targetExerciseFields = z.object({
   rep_max: z.int().min(LIMITS.reps.min).max(LIMITS.reps.max),
   rir_target: z.number().min(LIMITS.rir.min).max(LIMITS.rir.max).multipleOf(0.5).nullable(),
   rest_sec: z.int().min(LIMITS.restSec.min).max(LIMITS.restSec.max),
+  superset: z.enum(SUPERSET_LABELS).nullable().optional(),
 })
 
 export const repRangeIsOrdered: [
@@ -80,15 +85,37 @@ export const targetExercisesSchema = z
     message: 'Each exercise can appear once per day.',
   })
 
+/**
+ * Keeps a superset only where exactly two neighbouring exercises share a
+ * letter, and re-letters them A, B, C in order. Anything else (a lone letter
+ * after an edit, three in a row) is cleared, so the logger never shows a
+ * half pair.
+ */
+export function normalizeSupersets<T extends { superset?: SupersetLabel | null }>(list: T[]): T[] {
+  const out = list.map((t) => ({ ...t, superset: null as SupersetLabel | null }))
+  let next = 0
+  for (let i = 0; i < list.length - 1; i++) {
+    const label = list[i].superset
+    if (!label || list[i + 1].superset !== label) continue
+    const count = list.filter((t) => t.superset === label).length
+    if (count !== 2 || next >= SUPERSET_LABELS.length) continue
+    out[i].superset = out[i + 1].superset = SUPERSET_LABELS[next++]
+    i++
+  }
+  return out
+}
+
 /** Reads stored JSONB defensively: bad rows are dropped, order is normalised. */
 export function parseTargets(value: unknown): TargetExercise[] {
   if (!Array.isArray(value)) return []
-  return value
-    .map((v) => targetExerciseSchema.safeParse(v))
-    .flatMap((r) => (r.success ? [r.data] : []))
-    .sort((a, b) => a.order - b.order)
-    .filter((t, i, all) => all.findIndex((o) => o.exercise_id === t.exercise_id) === i)
-    .map((t, i) => ({ ...t, order: i }))
+  return normalizeSupersets(
+    value
+      .map((v) => targetExerciseSchema.safeParse(v))
+      .flatMap((r) => (r.success ? [r.data] : []))
+      .sort((a, b) => a.order - b.order)
+      .filter((t, i, all) => all.findIndex((o) => o.exercise_id === t.exercise_id) === i)
+      .map((t, i) => ({ ...t, order: i }))
+  )
 }
 
 export const programDetailsSchema = z.object({

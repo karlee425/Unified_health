@@ -8,7 +8,9 @@ import { WeekPlan } from '@/components/fitness/week-plan'
 import { APP_TIME_ZONE } from '@/lib/constants'
 import { getProgram, getPrograms } from '@/lib/data/programs'
 import { getCurrentUser } from '@/lib/data/session'
+import { getTrainerPreferences } from '@/lib/data/trainer'
 import { getOpenSession, getRecentSessions } from '@/lib/data/workouts'
+import { runPrescription } from '@/lib/trainer/runs'
 
 export const metadata: Metadata = { title: 'Fitness' }
 
@@ -16,7 +18,13 @@ export default async function FitnessPage() {
   const user = await getCurrentUser()
   if (!user) redirect('/login')
 
-  const [programs, open, recent] = await Promise.all([getPrograms(), getOpenSession(), getRecentSessions(5)])
+  const [programs, open, recent, prefs] = await Promise.all([
+    getPrograms(),
+    getOpenSession(),
+    getRecentSessions(5),
+    getTrainerPreferences(),
+  ])
+  const runs = (prefs?.runs ?? []).map((r) => ({ day_index: r.day_index, kind: r.kind, ...runPrescription(r.kind) }))
   const activeId = programs.find((p) => p.is_active)?.id
   const active = activeId ? await getProgram(activeId) : null
 
@@ -53,6 +61,7 @@ export default async function FitnessPage() {
           {active && active.days.length > 0 ? (
             <WeekPlan
               canStart={!open}
+              runs={runs}
               days={active.days.map((d) => ({
                 id: d.id,
                 day_index: d.day_index,

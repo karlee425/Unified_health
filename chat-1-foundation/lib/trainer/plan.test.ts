@@ -1,46 +1,23 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { targetExercisesSchema } from '@/lib/fitness/program'
 import type { Exercise } from '@/lib/fitness/types'
-import type { MovementPattern, MuscleGroup } from '@/lib/fitness/vocab'
 import type { Equipment } from '@/lib/onboarding/options'
 import { trainerInputSchema, type TrainerInput } from './options'
+import { seedLibrary } from './test-fixtures/library'
 import {
+  SUPERSET_TRANSITION_SEC,
   applyEmphasis,
   availableExercises,
   buildTrainingPlan,
+  canSuperset,
   chooseSplit,
   estimateMinutes,
+  scheduleCost,
   prescribe,
   volumeStatus,
   volumeTarget,
   weeklyVolume,
 } from './plan'
-
-/** The real seeded library, read from the migration so the tests track it. */
-function seedLibrary(): Exercise[] {
-  const sql = readFileSync(join(__dirname, '../../supabase/migrations/20261212000100_seed_exercises.sql'), 'utf8')
-  const row =
-    /^\s*\('([^']+)', '((?:[^']|'')+)', '([a-z_]+)', (array\[[^\]]*\]|'\{\}'::text\[\]), '([a-z_]+)', '([a-z_]+)'/gm
-  const list: Exercise[] = []
-  for (const m of sql.matchAll(row)) {
-    const secondary = m[4].startsWith('array') ? [...m[4].matchAll(/'([a-z_]+)'/g)].map((x) => x[1]) : []
-    list.push({
-      id: `00000000-0000-4000-8000-${String(list.length).padStart(12, '0')}`,
-      slug: m[1],
-      name: m[2].replace(/''/g, "'"),
-      primary_muscle_group: m[3] as MuscleGroup,
-      secondary_muscle_groups: secondary as MuscleGroup[],
-      movement_pattern: m[5] as MovementPattern,
-      equipment_required: m[6] as Equipment,
-      aliases: [],
-      biomechanical_notes: null,
-      is_custom: false,
-    })
-  }
-  return list
-}
 
 const LIBRARY = seedLibrary()
 const byId = new Map(LIBRARY.map((e) => [e.id, e]))
@@ -55,6 +32,8 @@ function input(overrides: Partial<TrainerInput> = {}): TrainerInput {
     session_minutes: 60,
     training_days: [0, 2, 4],
     equipment: FULL_GYM,
+    functional_day: null,
+    runs: [],
     ...overrides,
   }
 }
@@ -200,9 +179,10 @@ describe('buildTrainingPlan', () => {
 })
 
 describe('estimateMinutes', () => {
-  it('counts warm-up, setup, work and rest', () => {
-    // 5 warm-up + 1 setup + 3 × (45 + 120) s = 5 + 1 + 8.25 ≈ 14
-    expect(estimateMinutes([{ target_sets: 3, rest_sec: 120 }])).toBe(14)
+  it('counts warm-up, ramp-up sets, setup, work and rest', () => {
+    // 5 warm-up + 2 ramp-up + 1 setup + 3 × (45 + 120) s = 5 + 2 + 1 + 8.25 ≈ 16
+    expect(estimateMinutes([{ target_sets: 3, rest_sec: 120 }])).toBe(16)
+    expect(estimateMinutes([])).toBe(0)
   })
 })
 
@@ -231,5 +211,124 @@ describe('volumeStatus', () => {
     expect(volumeStatus(23, range, true)).toBe('focus')
     expect(volumeStatus(23, range, false)).toBe('high')
     expect(volumeStatus(30, range, true)).toBe('high')
+  })
+})
+
+/* ----------------------------------------------------------- trainer v2 */
+
+const MY_RUNS = [
+  { day_index: 0, kind: 'tempo' as const },
+  { day_index: 2, kind: 'moderate' as const },
+  { day_index: 5, kind: 'long' as const },
+]
+const LEG_DAYS = /^(Lower|Legs|Glutes)/
+
+describe('supersets', () => {
+  const combos: TrainerInput[] = []
+  for (const days of [[0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4, 5]])
+    for (const goal of ['hypertrophy', 'strength', 'fat_loss'] as const)
+      for (const session_minutes of [30, 45, 60, 90] as const)
+        for (const functional_day of [null, 2])
+          combos.push(input({ training_days: days, goal, session_minutes, functional_day, runs: MY_RUNS }))
+
+  it('pairs exactly two neighbouring exercises that work different muscles', () => {
+    for (const c of combos) {
+      for (const day of buildTrainingPlan(c, LIBRARY).days) {
+        expect(targetExercisesSchema.safeParse(day.targets).success).toBe(true)
+        const labels = day.targets.map((t) => t.superset).filter(Boolean)
+        for (const label of new Set(labels)) {
+          const idx = day.targets.flatMap((t, i) => (t.superset === label ? [i] : []))
+          expect(idx).toHaveLength(2)
+          expect(idx[1] - idx[0]).toBe(1)
+          const [a, b] = idx.map((i) => byId.get(day.targets[i].exercise_id)!)
+          expect(canSuperset(a, b), `${a.name} + ${b.name}`).toBe(true)
+          expect(day.targets[idx[0]].rest_sec).toBe(SUPERSET_TRANSITION_SEC)
+          expect(day.targets[idx[1]].rest_sec).toBeGreaterThanOrEqual(60)
+        }
+      }
+    }
+  })
+
+  it('never puts the main lift of a lifting day in a superset', () => {
+    for (const c of combos) {
+      for (const day of buildTrainingPlan(c, LIBRARY).days) {
+        if (day.name !== 'Functional fitness') expect(day.targets[0].superset ?? null).toBeNull()
+      }
+    }
+  })
+
+  it('fits more exercises into an hour than straight sets would', () => {
+    const plan = buildTrainingPlan(input({ training_days: [0, 1, 3, 4] }), LIBRARY)
+    const average = plan.days.reduce((n, d) => n + d.targets.length, 0) / plan.days.length
+    expect(average).toBeGreaterThanOrEqual(6)
+    expect(plan.days.every((d) => d.estimated_minutes <= 60)).toBe(true)
+  })
+
+  it('does not pair two exercises for the same muscle', () => {
+    const lib = (slug: string) => LIBRARY.find((e) => e.slug === slug)!
+    expect(canSuperset(lib('barbell-bench-press'), lib('barbell-bent-over-row'))).toBe(true)
+    expect(canSuperset(lib('barbell-back-squat'), lib('leg-press'))).toBe(false)
+  })
+})
+
+describe('functional fitness day', () => {
+  const plan = buildTrainingPlan(input({ training_days: [0, 2, 4, 5], functional_day: 2 }), LIBRARY)
+  const wednesday = plan.days.find((d) => d.day_index === 2)!
+
+  it('puts a kettlebell-and-carry circuit on the chosen day', () => {
+    expect(wednesday.name).toBe('Functional fitness')
+    const names = wednesday.targets.map((t) => byId.get(t.exercise_id)!.name)
+    expect(names.some((n) => /swing/i.test(n))).toBe(true)
+    expect(names.some((n) => /carry/i.test(n))).toBe(true)
+    expect(wednesday.targets.filter((t) => t.superset).length).toBeGreaterThanOrEqual(4)
+  })
+
+  it('keeps the other days as lifting days', () => {
+    expect(plan.days.map((d) => d.day_index)).toEqual([0, 2, 4, 5])
+    expect(plan.days.filter((d) => d.name === 'Functional fitness')).toHaveLength(1)
+    expect(plan.split).toBe('full_body')
+  })
+
+  it('works with bodyweight only', () => {
+    const bw = buildTrainingPlan(input({ equipment: ['bodyweight'], functional_day: 2 }), LIBRARY)
+    expect(bw.days.find((d) => d.day_index === 2)!.targets.length).toBeGreaterThanOrEqual(3)
+  })
+
+  it('must be one of at least three training days', () => {
+    expect(trainerInputSchema.safeParse({ ...input(), functional_day: 1 }).success).toBe(false)
+    expect(trainerInputSchema.safeParse({ ...input(), training_days: [0, 2], functional_day: 2 }).success).toBe(false)
+    expect(trainerInputSchema.safeParse({ ...input(), functional_day: 2 }).success).toBe(true)
+  })
+})
+
+describe('runs in the plan', () => {
+  it('keeps leg days off the day before tempo and long runs when it can', () => {
+    for (const days of [[1, 3, 4, 6], [0, 1, 3, 4], [1, 2, 3, 4, 6]]) {
+      const plan = buildTrainingPlan(input({ training_days: days, runs: MY_RUNS }), LIBRARY)
+      for (const d of plan.days) {
+        if (!LEG_DAYS.test(d.name)) continue
+        expect([6, 4], `${d.name} on day ${d.day_index}`).not.toContain(d.day_index)
+      }
+    }
+  })
+
+  it('keeps the usual order when there are no runs', () => {
+    const plan = buildTrainingPlan(input({ training_days: [0, 1, 3, 4] }), LIBRARY)
+    expect(plan.days.map((d) => d.name)).toEqual(['Upper A', 'Lower A', 'Upper B', 'Lower B'])
+  })
+
+  it('scores a leg day before a long run as worse than after an upper day', () => {
+    const bad = scheduleCost([{ day_index: 4, kind: 'lower' }], [{ day_index: 5, kind: 'long' }])
+    const fine = scheduleCost([{ day_index: 4, kind: 'upper' }], [{ day_index: 5, kind: 'long' }])
+    expect(bad).toBeGreaterThan(fine)
+    expect(fine).toBe(0)
+  })
+
+  it('rejects two runs on one day', () => {
+    const twice = [
+      { day_index: 0, kind: 'easy' },
+      { day_index: 0, kind: 'tempo' },
+    ]
+    expect(trainerInputSchema.safeParse({ ...input(), runs: twice }).success).toBe(false)
   })
 })

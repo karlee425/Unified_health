@@ -1,8 +1,9 @@
 import type { Exercise } from '@/lib/fitness/types'
-import type { SplitType, TargetExercise } from '@/lib/fitness/program'
+import { SUPERSET_LABELS, type SplitType, type TargetExercise } from '@/lib/fitness/program'
+import type { PlannedRunKind } from '@/lib/fitness/runs'
 import type { MovementPattern, MuscleGroup } from '@/lib/fitness/vocab'
 import type { Equipment, PrimaryGoal } from '@/lib/onboarding/options'
-import type { Emphasis, ExperienceLevel, TrainerInput } from './options'
+import type { Emphasis, ExperienceLevel, PlannedRun, TrainerInput } from './options'
 
 /**
  * The personal trainer's rules engine. Pure functions only: the same answers
@@ -12,6 +13,8 @@ import type { Emphasis, ExperienceLevel, TrainerInput } from './options'
  * muscle about twice a week, roughly 10 to 20 hard sets per muscle per week
  * depending on experience, most sets 1 to 3 reps short of failure, heavier
  * reps on the big lifts for strength, and longer rests on compound lifts.
+ * Non-competing exercises are paired into supersets so more work fits the
+ * session, and leg-heavy days are kept away from the day before hard runs.
  */
 
 /* ------------------------------------------------------------ day templates */
@@ -26,9 +29,13 @@ interface Slot {
   prefer?: MuscleGroup
   /** Set by the emphasis: the slot gets one extra set. */
   emphasised?: boolean
+  /** Prefer exercises whose name matches (e.g. kettlebell swings on the functional day). */
+  like?: RegExp
+  /** Overrides the goal's prescription (e.g. carries are counted in steps). */
+  rx?: Partial<Prescription>
 }
 
-type DayKind = 'full' | 'upper' | 'lower' | 'push' | 'pull' | 'legs' | 'glutes' | 'arms'
+type DayKind = 'full' | 'upper' | 'lower' | 'push' | 'pull' | 'legs' | 'glutes' | 'arms' | 'functional'
 
 interface DayTemplate {
   name: string
@@ -38,6 +45,12 @@ interface DayTemplate {
 
 const C = (patterns: MovementPattern[], prefer?: MuscleGroup): Slot => ({ patterns, role: 'compound', prefer })
 const A = (patterns: MovementPattern[], prefer?: MuscleGroup): Slot => ({ patterns, role: 'accessory', prefer })
+const F = (patterns: MovementPattern[], role: Role, like?: RegExp, rx?: Partial<Prescription>): Slot => ({
+  patterns,
+  role,
+  like,
+  rx,
+})
 
 const CORE: MovementPattern[] = ['core_anti_extension', 'core_flexion', 'core_rotation']
 
@@ -52,6 +65,7 @@ const TEMPLATES = {
       A(['knee_flexion', 'hinge']),
       A(['lateral_raise']),
       A(CORE),
+      A(['elbow_flexion']),
     ],
   },
   fullB: {
@@ -64,6 +78,7 @@ const TEMPLATES = {
       C(['lunge']),
       A(['elbow_flexion']),
       A(['elbow_extension']),
+      A(CORE),
     ],
   },
   fullC: {
@@ -76,6 +91,7 @@ const TEMPLATES = {
       A(['knee_extension', 'squat']),
       A(['rear_delt_fly']),
       A(['calf_raise']),
+      A(['elbow_extension']),
     ],
   },
   upperA: {
@@ -89,6 +105,7 @@ const TEMPLATES = {
       A(['lateral_raise']),
       A(['elbow_flexion']),
       A(['elbow_extension']),
+      A(['rear_delt_fly']),
     ],
   },
   upperB: {
@@ -102,12 +119,21 @@ const TEMPLATES = {
       A(['rear_delt_fly']),
       A(['elbow_extension']),
       A(['elbow_flexion']),
+      A(['lateral_raise']),
     ],
   },
   lowerA: {
     name: 'Lower A',
     kind: 'lower',
-    slots: [C(['squat']), C(['hinge']), C(['lunge']), A(['knee_flexion']), A(['calf_raise']), A(CORE)],
+    slots: [
+      C(['squat']),
+      C(['hinge']),
+      C(['lunge']),
+      A(['knee_flexion']),
+      A(['calf_raise']),
+      A(CORE),
+      A(['hip_abduction']),
+    ],
   },
   lowerB: {
     name: 'Lower B',
@@ -119,6 +145,7 @@ const TEMPLATES = {
       A(['knee_extension']),
       A(['knee_flexion']),
       A(CORE),
+      A(['calf_raise']),
     ],
   },
   push: {
@@ -179,6 +206,19 @@ const TEMPLATES = {
       A(['chest_fly', 'horizontal_push'], 'chest'),
     ],
   },
+  functional: {
+    name: 'Functional fitness',
+    kind: 'functional',
+    slots: [
+      F(['hinge'], 'compound', /swing/i),
+      F(['squat'], 'compound', /goblet/i),
+      F(['horizontal_push', 'vertical_push'], 'compound', /push-up|press/i),
+      F(['horizontal_pull'], 'compound', /kettlebell|single-arm|inverted/i),
+      F(['lunge'], 'compound', /step-up|reverse|walking/i),
+      F(['carry'], 'accessory', /farmer|suitcase/i, { rep_min: 20, rep_max: 30, rir: null }),
+      F(['core_rotation', 'core_anti_extension'], 'accessory', /pallof|side plank|dead bug|plank/i),
+    ],
+  },
 } satisfies Record<string, DayTemplate>
 
 type TemplateKey = keyof typeof TEMPLATES
@@ -199,6 +239,19 @@ export function chooseSplit(days: number, emphasis: Emphasis): { split: SplitTyp
     default:
       return { split: 'push_pull_legs', templates: ['push', 'pull', 'legs', 'push', 'pull', 'legs'] }
   }
+}
+
+/** How much a day loads the legs: 1 for a leg day, less for mixed days. */
+const LEG_LOAD: Record<DayKind, number> = {
+  lower: 1,
+  legs: 1,
+  glutes: 1,
+  full: 0.6,
+  functional: 0.5,
+  upper: 0,
+  push: 0,
+  pull: 0,
+  arms: 0,
 }
 
 const LOWER_KINDS: DayKind[] = ['full', 'lower', 'legs', 'glutes']
@@ -235,7 +288,7 @@ export function applyEmphasis(template: DayTemplate, emphasis: Emphasis): DayTem
 interface Prescription {
   rep_min: number
   rep_max: number
-  rir: number
+  rir: number | null
   rest_sec: number
 }
 
@@ -262,10 +315,25 @@ const PRESCRIPTIONS: Record<PrimaryGoal, Record<Role, Prescription>> = {
   },
 }
 
+/**
+ * The functional day is about moving well under moderate load and keeping the
+ * heart rate up, whatever the main goal: moderate reps, a few reps in reserve,
+ * short rests.
+ */
+const FUNCTIONAL_RX: Record<Role, Prescription> = {
+  compound: { rep_min: 8, rep_max: 12, rir: 3, rest_sec: 75 },
+  accessory: { rep_min: 10, rep_max: 15, rir: 2, rest_sec: 60 },
+}
+
 /** Reps, effort and rest for a slot. New lifters stay a rep further from failure while they learn. */
-export function prescribe(goal: PrimaryGoal, role: Role, experience: ExperienceLevel): Prescription {
-  const base = PRESCRIPTIONS[goal][role]
-  const rir = experience === 'beginner' ? Math.min(base.rir + 1, 3) : base.rir
+export function prescribe(
+  goal: PrimaryGoal,
+  role: Role,
+  experience: ExperienceLevel,
+  functional = false
+): Prescription {
+  const base = functional ? FUNCTIONAL_RX[role] : PRESCRIPTIONS[goal][role]
+  const rir = base.rir !== null && experience === 'beginner' ? Math.min(base.rir + 1, 3) : base.rir
   return { ...base, rir }
 }
 
@@ -279,7 +347,8 @@ export function baseSets(goal: PrimaryGoal, role: Role, experience: ExperienceLe
 
 /* -------------------------------------------------------- exercise picking */
 
-const EQUIPMENT_RANK: Record<ExperienceLevel | 'accessory', Equipment[]> = {
+const EQUIPMENT_RANK: Record<ExperienceLevel | 'accessory' | 'functional', Equipment[]> = {
+  functional: ['kettlebell', 'dumbbell', 'bodyweight', 'cable', 'barbell', 'machine'],
   // Machines and dumbbells first for new lifters: easier to learn and to load safely.
   beginner: ['machine', 'dumbbell', 'cable', 'barbell', 'kettlebell', 'bodyweight'],
   intermediate: ['barbell', 'dumbbell', 'machine', 'cable', 'kettlebell', 'bodyweight'],
@@ -300,9 +369,10 @@ function pickExercise(
   pool: Exercise[],
   usedToday: Set<string>,
   usedThisWeek: Map<string, number>,
-  experience: ExperienceLevel
+  experience: ExperienceLevel,
+  functional = false
 ): Exercise | null {
-  const rank = EQUIPMENT_RANK[slot.role === 'compound' ? experience : 'accessory']
+  const rank = EQUIPMENT_RANK[functional ? 'functional' : slot.role === 'compound' ? experience : 'accessory']
   let best: { ex: Exercise; score: number } | null = null
 
   for (const ex of pool) {
@@ -316,6 +386,7 @@ function pickExercise(
       // Repeating the same lift twice a week is fine, but variety is preferred when there is a choice.
       (usedThisWeek.get(ex.id) ?? 0) * 40 +
       (slot.prefer && ex.primary_muscle_group !== slot.prefer ? 25 : 0) +
+      (slot.like && !slot.like.test(ex.name) ? 30 : 0) +
       // Single-leg and specialty variations are good, but the plain version is a better default.
       (ex.is_custom ? 2 : 0) +
       equipmentIndex * 5 +
@@ -336,27 +407,115 @@ function pickExercise(
 const SECONDS_PER_SET_WORK = 45
 const SECONDS_PER_EXERCISE_SETUP = 60
 const WARM_UP_MINUTES = 5
+/** Lighter ramp-up sets before the day's first lift. */
+const RAMP_UP_MINUTES = 2
 const MIN_EXERCISES_PER_DAY = 3
+/** Moving from the first exercise of a superset to the second. */
+export const SUPERSET_TRANSITION_SEC = 15
 
 export function estimateMinutes(targets: Pick<TargetExercise, 'target_sets' | 'rest_sec'>[]): number {
+  if (targets.length === 0) return 0
   const seconds = targets.reduce(
     (sum, t) => sum + SECONDS_PER_EXERCISE_SETUP + t.target_sets * (SECONDS_PER_SET_WORK + t.rest_sec),
     0
   )
-  return Math.round(WARM_UP_MINUTES + seconds / 60)
+  return Math.round(WARM_UP_MINUTES + RAMP_UP_MINUTES + seconds / 60)
 }
 
 interface Planned {
   exercise: Exercise
   role: Role
   emphasised?: boolean
+  /** Exercises sharing a group number are a superset; applied by withSupersets. */
+  group?: number
+  /** Rest as prescribed, before any superset changes it. */
   target: TargetExercise
+}
+
+/* --------------------------------------------------------------- supersets */
+
+type Region = 'legs' | 'push' | 'pull' | 'core'
+
+const REGION: Record<MuscleGroup, Region> = {
+  quads: 'legs',
+  hamstrings: 'legs',
+  glutes: 'legs',
+  adductors: 'legs',
+  abductors: 'legs',
+  calves: 'legs',
+  chest: 'push',
+  front_delts: 'push',
+  side_delts: 'push',
+  triceps: 'push',
+  lats: 'pull',
+  upper_back: 'pull',
+  rear_delts: 'pull',
+  biceps: 'pull',
+  traps: 'pull',
+  forearms: 'pull',
+  abs: 'core',
+  obliques: 'core',
+  lower_back: 'core',
+}
+
+/** Small leg muscles that can share a superset with bigger leg work without competing. */
+const SMALL_LEG: MuscleGroup[] = ['calves', 'abductors', 'adductors']
+
+/**
+ * Two exercises can share a superset when they don't lean on the same
+ * muscles, so neither set suffers: push with pull, upper with lower, core
+ * with anything, or a small leg muscle with a big one.
+ */
+export function canSuperset(a: Exercise, b: Exercise): boolean {
+  if (a.primary_muscle_group === b.primary_muscle_group || a.movement_pattern === b.movement_pattern) return false
+  const ra = REGION[a.primary_muscle_group]
+  const rb = REGION[b.primary_muscle_group]
+  if (ra !== rb) return true
+  return ra === 'legs' && (SMALL_LEG.includes(a.primary_muscle_group) || SMALL_LEG.includes(b.primary_muscle_group))
+}
+
+/** Pairs eligible exercises greedily in order, moving each partner next to its first exercise. */
+function pairUp(list: Planned[], eligible: (p: Planned, index: number) => boolean, nextGroup: { n: number }) {
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].group !== undefined || !eligible(list[i], i)) continue
+    for (let j = i + 1; j < list.length; j++) {
+      if (list[j].group !== undefined || !eligible(list[j], j)) continue
+      if (!canSuperset(list[i].exercise, list[j].exercise)) continue
+      const [partner] = list.splice(j, 1)
+      list.splice(i + 1, 0, partner)
+      list[i].group = list[i + 1].group = nextGroup.n++
+      break
+    }
+  }
+}
+
+/**
+ * Turns the groups into lettered supersets with their rests: the first
+ * exercise gets a short transition, the second the rest for the pair. A group
+ * left with one exercise (its partner was dropped) goes back to normal.
+ */
+export function withSupersets(list: Planned[]): TargetExercise[] {
+  const out: TargetExercise[] = list.map((p, order) => ({ ...p.target, order, superset: null }))
+  let letter = 0
+  for (let i = 0; i < list.length - 1; i++) {
+    const g = list[i].group
+    if (g === undefined || list[i + 1].group !== g || letter >= SUPERSET_LABELS.length) continue
+    const label = SUPERSET_LABELS[letter++]
+    const both = [list[i], list[i + 1]]
+    const longest = Math.max(...both.map((p) => p.target.rest_sec))
+    // Each muscle already rests while the other exercise is done, so compound pairs need a bit less.
+    const pairRest = both.some((p) => p.role === 'compound') ? Math.max(90, longest - 45) : longest
+    out[i] = { ...out[i], superset: label, rest_sec: SUPERSET_TRANSITION_SEC }
+    out[i + 1] = { ...out[i + 1], superset: label, rest_sec: pairRest }
+    i++
+  }
+  return out
 }
 
 /** Trims accessory sets, then compound sets, then the last accessories until the day fits. */
 export function fitToTime(planned: Planned[], minutes: number): Planned[] {
   const list = planned.map((p) => ({ ...p, target: { ...p.target } }))
-  const fits = () => estimateMinutes(list.map((p) => p.target)) <= minutes
+  const fits = () => estimateMinutes(withSupersets(list)) <= minutes
 
   const trim = (role: Role, floor: number) => {
     for (let i = list.length - 1; i >= 0 && !fits(); i--) {
@@ -365,12 +524,24 @@ export function fitToTime(planned: Planned[], minutes: number): Planned[] {
   }
 
   const dropLastAccessory = (keep: number) => {
-    // Emphasis work is what the person asked for, so it goes last.
-    const plain = list.findLastIndex((p) => p.role === 'accessory' && !p.emphasised)
-    const last = plain >= 0 ? plain : list.findLastIndex((p) => p.role === 'accessory')
-    if (last < 0 || list.length <= keep) return false
-    list.splice(last, 1)
-    return true
+    if (list.length <= keep) return false
+    // Emphasis work is what the person asked for, so it goes last. An
+    // accessory in a superset costs little time, so unpaired ones go first.
+    const paired = (p: Planned) => list.filter((o) => o.group !== undefined && o.group === p.group).length === 2
+    const order: Array<(p: Planned) => boolean> = [
+      (p) => !p.emphasised && !paired(p),
+      (p) => !paired(p),
+      (p) => !p.emphasised,
+      () => true,
+    ]
+    for (const test of order) {
+      const last = list.findLastIndex((p) => p.role === 'accessory' && test(p))
+      if (last >= 0) {
+        list.splice(last, 1)
+        return true
+      }
+    }
+    return false
   }
 
   // Fewer exercises done properly beat many exercises at minimum sets, so
@@ -384,7 +555,66 @@ export function fitToTime(planned: Planned[], minutes: number): Planned[] {
     /* keep dropping */
   }
   while (!fits() && list.length > MIN_EXERCISES_PER_DAY) list.pop()
-  return list.map((p, i) => ({ ...p, target: { ...p.target, order: i } }))
+  return list
+}
+
+/* ---------------------------------------------------- runs and day order */
+
+/** How hard a run is on the legs the next day. */
+const RUN_STRESS: Record<PlannedRunKind, number> = { long: 1, tempo: 1, moderate: 0.5, easy: 0.2 }
+
+/**
+ * A score for one way of placing the lifting days around the runs; lower is
+ * better. Heavy leg work the day before a long or tempo run costs the most
+ * (tired legs make the key run worse), then the day after a long run, then
+ * the same day. Back-to-back leg days are avoided too.
+ */
+export function scheduleCost(
+  kinds: Array<{ day_index: number; kind: DayKind }>,
+  runs: PlannedRun[]
+): number {
+  const runOn = new Map(runs.map((r) => [r.day_index, RUN_STRESS[r.kind]]))
+  const legsOn = new Map(kinds.map((k) => [k.day_index, LEG_LOAD[k.kind]]))
+  let cost = 0
+  for (const { day_index: d, kind } of kinds) {
+    const legs = LEG_LOAD[kind]
+    if (legs === 0) continue
+    cost += 10 * legs * (runOn.get((d + 1) % 7) ?? 0)
+    cost += 4 * legs * (runOn.get((d + 6) % 7) ?? 0)
+    cost += 3 * legs * (runOn.get(d) ?? 0)
+    const next = legsOn.get((d + 1) % 7) ?? 0
+    if (legs >= 0.6 && next >= 0.6) cost += 5
+  }
+  return cost
+}
+
+function permutations<T>(items: T[]): T[][] {
+  if (items.length <= 1) return [items]
+  return items.flatMap((item, i) =>
+    permutations([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [item, ...rest])
+  )
+}
+
+/**
+ * Puts the split's days on the person's weekdays so leg days stay clear of
+ * the hard runs. With no runs the usual order is kept. Ties keep the usual
+ * order as closely as possible, so the plan only moves days when it helps.
+ */
+export function arrangeDays(
+  templates: TemplateKey[],
+  weekdays: number[],
+  runs: PlannedRun[],
+  fixed: Array<{ day_index: number; kind: DayKind }> = []
+): TemplateKey[] {
+  if (runs.length === 0 || templates.length > 7) return templates
+  let best = { order: templates, cost: Infinity }
+  for (const perm of permutations(templates.map((_, i) => i))) {
+    const kinds = [...fixed, ...perm.map((t, i) => ({ day_index: weekdays[i], kind: TEMPLATES[templates[t]].kind }))]
+    const drift = perm.reduce((sum, t, i) => sum + Math.abs(t - i), 0) * 0.01
+    const cost = scheduleCost(kinds, runs) + drift
+    if (cost < best.cost - 1e-9) best = { order: perm.map((t) => templates[t]), cost }
+  }
+  return best.order
 }
 
 /* -------------------------------------------------------------- the plan */
@@ -411,17 +641,29 @@ export function buildTrainingPlan(
   planName = 'Trainer plan'
 ): TrainingPlan {
   const pool = availableExercises(library, input.equipment)
-  const { split, templates } = chooseSplit(input.training_days.length, input.emphasis)
+  const functionalDay = input.functional_day ?? null
+  const runs = input.runs ?? []
+  const liftDays = input.training_days.filter((d) => d !== functionalDay)
+  const { split, templates } = chooseSplit(liftDays.length, input.emphasis)
+  const fixed = functionalDay === null ? [] : [{ day_index: functionalDay, kind: 'functional' as const }]
+  const ordered = arrangeDays(templates, liftDays, runs, fixed)
+
+  const schedule: Array<{ day_index: number; key: TemplateKey }> = [
+    ...ordered.map((key, i) => ({ day_index: liftDays[i], key })),
+    ...(functionalDay === null ? [] : [{ day_index: functionalDay, key: 'functional' as const }]),
+  ].sort((a, b) => a.day_index - b.day_index)
+
   const usedThisWeek = new Map<string, number>()
   const unfilled: string[] = []
 
-  const days = templates.map((key, i): PlannedDay => {
-    const template = applyEmphasis(TEMPLATES[key], input.emphasis)
+  const days = schedule.map(({ day_index, key }): PlannedDay => {
+    const functional = key === 'functional'
+    const template = functional ? TEMPLATES.functional : applyEmphasis(TEMPLATES[key], input.emphasis)
     const usedToday = new Set<string>()
     const planned: Planned[] = []
 
     for (const slot of template.slots) {
-      const exercise = pickExercise(slot, pool, usedToday, usedThisWeek, input.experience)
+      const exercise = pickExercise(slot, pool, usedToday, usedThisWeek, input.experience, functional)
       if (!exercise) {
         unfilled.push(`${template.name}: ${slot.patterns[0].replace(/_/g, ' ')}`)
         continue
@@ -429,11 +671,16 @@ export function buildTrainingPlan(
       usedToday.add(exercise.id)
       usedThisWeek.set(exercise.id, (usedThisWeek.get(exercise.id) ?? 0) + 1)
 
-      const rx = prescribe(input.goal, slot.role, input.experience)
-      // The day's first lift is its main lift and gets an extra set (not for maintenance).
-      const isMainLift = planned.length === 0 && slot.role === 'compound' && input.goal !== 'maintenance'
+      const rx = { ...prescribe(input.goal, slot.role, input.experience, functional), ...slot.rx }
+      // The day's first lift is its main lift and gets an extra set (not for maintenance or the functional day).
+      const isMainLift =
+        planned.length === 0 && slot.role === 'compound' && input.goal !== 'maintenance' && !functional
       const extra = (slot.emphasised ? 1 : 0) + (isMainLift ? 1 : 0)
-      const sets = Math.min(baseSets(input.goal, slot.role, input.experience) + extra, 5)
+      const sets = functional
+        ? input.goal === 'maintenance'
+          ? 2
+          : 3
+        : Math.min(baseSets(input.goal, slot.role, input.experience) + extra, 5)
       planned.push({
         exercise,
         role: slot.role,
@@ -450,10 +697,27 @@ export function buildTrainingPlan(
       })
     }
 
-    const fitted = fitToTime(planned, input.session_minutes)
-    const targets = fitted.map((p) => p.target)
+    // Accessories are paired into supersets. The functional day pairs
+    // everything, circuit style. If the day still runs long, the lifts after
+    // the main lift are paired too (with each other or with an accessory that
+    // works something else), before anything is cut.
+    const group = { n: 0 }
+    if (functional) {
+      pairUp(planned, () => true, group)
+    } else {
+      pairUp(planned, (p) => p.role === 'accessory', group)
+      if (estimateMinutes(withSupersets(planned)) > input.session_minutes) {
+        const regroup = planned.filter((p) => p.group !== undefined && p.role === 'accessory')
+        // Break accessory pairs so each accessory can carry a compound instead.
+        for (const p of regroup) p.group = undefined
+        pairUp(planned, (p, i) => p.role === 'compound' && i > 0, group)
+        pairUp(planned, (p, i) => i > 0, group)
+      }
+    }
+
+    const targets = withSupersets(fitToTime(planned, input.session_minutes))
     return {
-      day_index: input.training_days[i],
+      day_index,
       name: template.name,
       estimated_minutes: estimateMinutes(targets),
       targets,
@@ -566,6 +830,14 @@ export const TRAINING_EVIDENCE: Record<string, Evidence> = {
   progression: {
     claim: 'When you hit the top of the rep range at the target effort, the logger suggests adding weight next time (progressive overload).',
     source: 'American College of Sports Medicine (2009) position stand on progression models in resistance training.',
+  },
+  supersets: {
+    claim: 'Pairing exercises for different muscles (supersets) keeps the same amount of work in less time, so more exercises fit a session without shortening rest where it matters.',
+    source: 'Weakley et al. (2017), Journal of Strength and Conditioning Research; Robbins et al. (2010), on paired-set training.',
+  },
+  running: {
+    claim: 'Running and lifting go well together when leg days are kept away from the day before hard runs. Most running stays easy, with one or two harder sessions a week.',
+    source: 'Wilson et al. (2012), Journal of Strength and Conditioning Research: concurrent training meta-analysis; Seiler (2010), on intensity distribution in endurance training.',
   },
   cardio: {
     claim: 'Adults do best with 150 to 300 minutes of moderate activity a week, plus strength work on two or more days.',

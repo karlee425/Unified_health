@@ -44,7 +44,8 @@ export async function generatePlan(input: unknown): Promise<TrainerActionResult>
   if (library.length === 0) return { error: SAVE_FAILED }
 
   const goalLabel = GOAL_OPTIONS.find((g) => g.value === answers.goal)?.label ?? 'Trainer plan'
-  const plan = buildTrainingPlan(answers, library, `${goalLabel} · ${answers.training_days.length} days`)
+  const runNote = answers.runs.length ? ` + ${answers.runs.length} ${answers.runs.length === 1 ? 'run' : 'runs'}` : ''
+  const plan = buildTrainingPlan(answers, library, `${goalLabel} · ${answers.training_days.length} days${runNote}`)
   if (plan.days.some((d) => d.targets.length === 0)) {
     return { error: 'There are not enough exercises for your equipment to fill every day. Try adding bodyweight.' }
   }
@@ -63,6 +64,8 @@ export async function generatePlan(input: unknown): Promise<TrainerActionResult>
       emphasis: answers.emphasis,
       session_minutes: answers.session_minutes,
       training_days: answers.training_days,
+      functional_day: answers.functional_day,
+      runs: answers.runs,
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'user_id' }
