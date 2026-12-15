@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseTargets, targetExercisesSchema, weekdayIndex } from './program'
+import { normalizeSupersets, parseTargets, targetExercisesSchema, weekdayIndex } from './program'
 
 const id = '11111111-1111-4111-8111-111111111111'
 const id2 = '22222222-2222-4222-8222-222222222222'
@@ -64,5 +64,14 @@ describe('weekdayIndex', () => {
   it('starts the week on Monday', () => {
     expect(weekdayIndex(new Date(2026, 11, 14))).toBe(0) // Mon Dec 14 2026
     expect(weekdayIndex(new Date(2026, 11, 13))).toBe(6) // Sun Dec 13 2026
+  })
+})
+
+describe('normalizeSupersets', () => {
+  const t = (superset: 'A' | 'B' | 'C' | null) => ({ superset })
+  it('keeps neighbouring pairs, re-letters them, and clears the rest', () => {
+    expect(normalizeSupersets([t('C'), t('C'), t(null), t('B'), t('B')]).map((x) => x.superset)).toEqual(['A', 'A', null, 'B', 'B'])
+    expect(normalizeSupersets([t('A'), t(null), t('A')]).map((x) => x.superset)).toEqual([null, null, null])
+    expect(normalizeSupersets([t('A'), t('A'), t('A')]).map((x) => x.superset)).toEqual([null, null, null])
   })
 })

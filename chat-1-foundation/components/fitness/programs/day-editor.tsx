@@ -26,10 +26,11 @@ interface Row {
   repMax: string
   rir: string
   rest: string
+  superset: TargetExercise['superset']
 }
 
 const RIR_CHOICES = Array.from({ length: LIMITS.rir.max * 2 + 1 }, (_, i) => String(i / 2))
-const REST_CHOICES = [30, 45, 60, 90, 120, 150, 180, 240, 300]
+const REST_CHOICES = [0, 15, 30, 45, 60, 90, 120, 150, 180, 240, 300]
 
 function toRow(t: TargetExercise): Row {
   return {
@@ -40,6 +41,7 @@ function toRow(t: TargetExercise): Row {
     repMax: String(t.rep_max),
     rir: t.rir_target === null ? '' : String(t.rir_target),
     rest: String(t.rest_sec),
+    superset: t.superset ?? null,
   }
 }
 
@@ -52,6 +54,7 @@ function toTargets(rows: Row[]) {
     rep_max: Number(r.repMax),
     rir_target: r.rir === '' ? null : Number(r.rir),
     rest_sec: Number(r.rest),
+    superset: r.superset,
   }))
 }
 

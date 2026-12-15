@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { ChevronRight, Utensils } from 'lucide-react'
+import { ChevronRight, Footprints, MessageCircle, Utensils } from 'lucide-react'
 import { BackLink } from '@/components/back-link'
 import { PageHeader } from '@/components/page-header'
 import { TrainerForm, type TrainerDefaults } from '@/components/trainer/trainer-form'
@@ -11,7 +11,9 @@ import { getProgram, getPrograms } from '@/lib/data/programs'
 import { getCurrentProfile, getCurrentUser } from '@/lib/data/session'
 import { getNutritionTargets, getTrainerPreferences } from '@/lib/data/trainer'
 import { SPLIT_LABELS, WEEKDAYS } from '@/lib/fitness/program'
+import { cx } from '@/lib/utils'
 import { GOAL_OPTIONS } from '@/lib/onboarding/options'
+import { runPrescription, runWeekNote } from '@/lib/trainer/runs'
 import {
   EMPHASIS_GROUPS,
   TRAINING_EVIDENCE,
@@ -49,6 +51,8 @@ export default async function TrainerPage({ searchParams }: { searchParams: Prom
     session_minutes: prefs?.session_minutes ?? 60,
     training_days: prefs?.training_days ?? [0, 2, 4],
     equipment: profile?.available_equipment?.length ? profile.available_equipment : ['bodyweight'],
+    functional_day: prefs?.functional_day ?? null,
+    runs: prefs?.runs ?? [],
   }
 
   const byId = new Map(library.map((e) => [e.id, e]))
@@ -86,31 +90,75 @@ export default async function TrainerPage({ searchParams }: { searchParams: Prom
               </p>
 
               <ol className="mt-5 space-y-5">
-                {plan.days.map((day) => (
-                  <li key={day.id}>
-                    <div className="flex items-baseline justify-between gap-3">
-                      <h3 className="text-sm font-semibold text-slate-800">
-                        {WEEKDAYS[day.day_index]} · {day.name}
-                      </h3>
-                      <span className="shrink-0 text-xs text-slate-500">~{estimateMinutes(day.targets)} min</span>
-                    </div>
-                    <ul className="mt-1.5 divide-y divide-stone-100 text-sm">
-                      {day.targets.map((t) => {
-                        const ex = byId.get(t.exercise_id)
-                        return (
-                          <li key={t.exercise_id} className="flex justify-between gap-3 py-1.5">
-                            <span className="text-slate-700">{ex?.name ?? 'Exercise'}</span>
-                            <span className="shrink-0 tabular-nums text-slate-500">
-                              {t.target_sets} × {t.rep_min}–{t.rep_max}
-                              {t.rir_target !== null ? ` · RIR ${t.rir_target}` : ''}
-                            </span>
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  </li>
-                ))}
+                {WEEKDAYS.map((weekday, i) => {
+                  const day = plan.days.find((d) => d.day_index === i)
+                  const run = prefs?.runs.find((r) => r.day_index === i)
+                  const rx = run ? runPrescription(run.kind) : null
+                  if (!day && !rx) {
+                    return (
+                      <li key={weekday} className="text-sm text-slate-400">
+                        {weekday} · Rest
+                      </li>
+                    )
+                  }
+                  return (
+                    <li key={weekday}>
+                      {day && (
+                        <>
+                          <div className="flex items-baseline justify-between gap-3">
+                            <h3 className="text-sm font-semibold text-slate-800">
+                              {weekday} · {day.name}
+                            </h3>
+                            <span className="shrink-0 text-xs text-slate-500">~{estimateMinutes(day.targets)} min</span>
+                          </div>
+                          <ul className="mt-1.5 divide-y divide-stone-100 text-sm">
+                            {day.targets.map((t, idx) => {
+                              const ex = byId.get(t.exercise_id)
+                              const second = t.superset && day.targets[idx - 1]?.superset === t.superset
+                              return (
+                                <li key={t.exercise_id} className="flex justify-between gap-3 py-1.5">
+                                  <span className="flex min-w-0 items-baseline gap-2 text-slate-700">
+                                    {t.superset && (
+                                      <span
+                                        className="shrink-0 rounded-md bg-sage-100 px-1.5 text-xs font-semibold text-sage-800"
+                                        title="Superset: do these two back to back, then rest"
+                                      >
+                                        {t.superset}
+                                        {second ? 2 : 1}
+                                      </span>
+                                    )}
+                                    <span className="truncate">{ex?.name ?? 'Exercise'}</span>
+                                  </span>
+                                  <span className="shrink-0 tabular-nums text-slate-500">
+                                    {t.target_sets} × {t.rep_min}–{t.rep_max}
+                                    {t.rir_target !== null ? ` · RIR ${t.rir_target}` : ''}
+                                  </span>
+                                </li>
+                              )
+                            })}
+                          </ul>
+                        </>
+                      )}
+                      {rx && (
+                        <p className={cx('flex items-center gap-2 text-sm', day ? 'mt-2' : '')}>
+                          <Footprints className="h-4 w-4 shrink-0 text-sage-700" aria-hidden />
+                          <span className="text-slate-800">
+                            {day ? '' : `${weekday} · `}
+                            <span className="font-semibold">{rx.title}</span>
+                            <span className="text-slate-500"> · {rx.summary}</span>
+                          </span>
+                        </p>
+                      )}
+                    </li>
+                  )
+                })}
               </ol>
+              {plan.days.some((d) => d.targets.some((t) => t.superset)) && (
+                <p className="mt-4 text-xs text-slate-500">
+                  Matching letters (A1 and A2) are supersets: do a set of each back to back, then rest. They work
+                  different muscles, so you fit more in without cutting rest where it matters.
+                </p>
+              )}
 
               <div className="mt-5 flex flex-wrap gap-3">
                 <Link
@@ -188,11 +236,52 @@ export default async function TrainerPage({ searchParams }: { searchParams: Prom
               <ChevronRight className="h-5 w-5 text-stone-400" aria-hidden />
             </Link>
 
-            {goal && (
+            <Link
+              href="/fitness/trainer/chat"
+              className="flex items-center gap-4 rounded-3xl border border-sage-200 bg-sage-50 p-5 shadow-sm transition hover:border-sage-300"
+            >
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-sage-700">
+                <MessageCircle className="h-5 w-5" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-slate-800">Talk to your trainer</span>
+                <span className="block text-sm text-slate-500">
+                  Ask why, or ask for a change. You approve anything before it touches your plan.
+                </span>
+              </span>
+              <ChevronRight className="h-5 w-5 text-stone-400" aria-hidden />
+            </Link>
+
+            {prefs && prefs.runs.length > 0 ? (
               <div className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm md:p-6">
-                <h2 className="text-base font-semibold text-slate-800">Cardio alongside it</h2>
-                <p className="mt-1 text-sm text-slate-600">{cardioAdvice(goal)}</p>
+                <h2 className="text-base font-semibold text-slate-800">Your running week</h2>
+                <p className="mt-1 text-sm text-slate-600">{runWeekNote(prefs.runs)}</p>
+                <ul className="mt-4 space-y-3">
+                  {prefs.runs.map((r) => {
+                    const rx = runPrescription(r.kind)
+                    return (
+                      <li key={r.day_index} className="text-sm">
+                        <p className="font-medium text-slate-800">
+                          {WEEKDAYS[r.day_index]} · {rx.title}
+                        </p>
+                        <p className="text-slate-600">{rx.effort}</p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-5 text-slate-500">
+                          {rx.steps.map((step) => (
+                            <li key={step}>{step}</li>
+                          ))}
+                        </ul>
+                      </li>
+                    )
+                  })}
+                </ul>
               </div>
+            ) : (
+              goal && (
+                <div className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm md:p-6">
+                  <h2 className="text-base font-semibold text-slate-800">Cardio alongside it</h2>
+                  <p className="mt-1 text-sm text-slate-600">{cardioAdvice(goal)}</p>
+                </div>
+              )
             )}
 
             <details className="group rounded-3xl border border-stone-200 bg-white p-5 shadow-sm md:p-6">

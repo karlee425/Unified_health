@@ -213,7 +213,8 @@ export function SessionLogger({
       },
     })
 
-    if (row.set_type === 'working' && row.status === 'todo' && entry.rest_sec > 0) {
+    // A short "rest" is just the walk to the other half of a superset: no timer for that.
+    if (row.set_type === 'working' && row.status === 'todo' && entry.rest_sec >= 30) {
       setRestEndsAt(Date.now() + entry.rest_sec * 1000)
     }
   }
@@ -296,7 +297,14 @@ export function SessionLogger({
   function swap(entry: PlanEntry, option: SwapOption) {
     const replacement = option.item
     const next = plan.map((p) =>
-      p.exercise_id === entry.exercise_id ? { ...replacement.entry, order: p.order } : p
+      p.exercise_id === entry.exercise_id
+        ? {
+            ...replacement.entry,
+            order: p.order,
+            // A swapped exercise keeps its place in a superset, and the pair's rest.
+            ...(p.superset ? { superset: p.superset, rest_sec: p.rest_sec } : {}),
+          }
+        : p
     )
     setSwapping(null)
     setPlan(next)
@@ -360,7 +368,12 @@ export function SessionLogger({
         </p>
       )}
 
-      {plan.map((entry) => {
+      {plan.map((entry, index) => {
+        const partner = entry.superset
+          ? plan.find((p, i) => i !== index && p.superset === entry.superset)
+          : undefined
+        const isFirst = partner ? plan.indexOf(partner) > index : false
+        const partnerName = partner ? (exerciseById.get(partner.exercise_id)?.name ?? 'the next exercise') : ''
         const item = itemsById.get(entry.exercise_id)
         const exercise = item?.exercise ?? exerciseById.get(entry.exercise_id) ?? null
         const list = rows[entry.exercise_id] ?? []
@@ -375,12 +388,18 @@ export function SessionLogger({
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
+                {partner && (
+                  <p className="text-xs font-medium text-sage-700">
+                    Superset {entry.superset}
+                    {isFirst ? 1 : 2} · {isFirst ? `then straight to ${partnerName}` : `after ${partnerName}, then rest`}
+                  </p>
+                )}
                 <h2 className="text-base font-semibold text-slate-800">{exercise?.name ?? 'Exercise'}</h2>
                 <p className="text-xs text-slate-500">
                   {entry.target_sets} × {entry.rep_min}
                   {entry.rep_max !== entry.rep_min && `–${entry.rep_max}`}
                   {entry.rir_target !== null && ` · RIR ${entry.rir_target}`}
-                  {entry.rest_sec > 0 && ` · rest ${Math.round(entry.rest_sec / 15) / 4} min`}
+                  {entry.rest_sec >= 30 && ` · rest ${Math.round(entry.rest_sec / 15) / 4} min`}
                 </p>
               </div>
               {!hasLogged && (

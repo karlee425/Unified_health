@@ -3,9 +3,19 @@ import type { UnitPreference } from '@/lib/onboarding/options'
 
 export const KM_PER_MILE = 1.609344
 
-export const RUN_KINDS = ['easy', 'long', 'other'] as const
+export const RUN_KINDS = ['easy', 'moderate', 'tempo', 'long', 'other'] as const
 export type RunKind = (typeof RUN_KINDS)[number]
-export const RUN_KIND_LABELS: Record<RunKind, string> = { easy: 'Easy', long: 'Long', other: 'Other' }
+export const RUN_KIND_LABELS: Record<RunKind, string> = {
+  easy: 'Easy',
+  moderate: 'Moderate',
+  tempo: 'Tempo',
+  long: 'Long',
+  other: 'Other',
+}
+
+/** Runs the trainer can schedule (every logged kind except "other"). */
+export const PLANNED_RUN_KINDS = ['easy', 'moderate', 'tempo', 'long'] as const
+export type PlannedRunKind = (typeof PLANNED_RUN_KINDS)[number]
 
 export const distanceUnit = (unit: UnitPreference) => (unit === 'imperial' ? 'mi' : 'km')
 
