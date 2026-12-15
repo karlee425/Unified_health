@@ -1,183 +1,204 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import { ChevronLeft, ChevronRight, Hand, Target } from 'lucide-react'
 import { PageHeader } from '@/components/page-header'
-import { RecalculateButton } from '@/components/nutrition/recalculate-button'
-import { getCurrentProfile, getCurrentUser } from '@/lib/data/session'
+import { DayLog } from '@/components/nutrition/day-log'
+import { DaySummary } from '@/components/nutrition/day-summary'
+import { QuickLog } from '@/components/nutrition/quick-log'
+import { isAiConfigured } from '@/lib/ai/meal-estimate'
+import { APP_TIME_ZONE } from '@/lib/constants'
+import { getDailyTotals, getFoodLogs, getSavedMeals } from '@/lib/data/food'
+import { getCurrentUser } from '@/lib/data/session'
 import { getNutritionTargets } from '@/lib/data/trainer'
-import { nutritionInputFromProfile } from '@/lib/nutrition/from-profile'
-import { SWAPS, buildMealPlan, proteinPerMeal } from '@/lib/nutrition/meals'
-import { GOAL_SUMMARY, NUTRITION_EVIDENCE, referenceWeightKg } from '@/lib/nutrition/targets'
-import { GOAL_OPTIONS } from '@/lib/onboarding/options'
+import {
+  addDays,
+  pickDate,
+  remaining,
+  sumMacros,
+  suggestTopUps,
+  targetsAsPortions,
+  todayIn,
+  weeklyCheck,
+  type MealSlot,
+} from '@/lib/nutrition/logging'
 
 export const metadata: Metadata = { title: 'Nutrition' }
 
-const OZ_PER_G = 1 / 28.3495
+function slotForNow(): MealSlot {
+  const hour = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: APP_TIME_ZONE }))
+  if (hour < 11) return 'breakfast'
+  if (hour < 15) return 'lunch'
+  if (hour >= 17 && hour < 22) return 'dinner'
+  return 'snack'
+}
 
-export default async function NutritionPage() {
+function dayLabel(date: string, today: string): string {
+  if (date === today) return 'Today'
+  if (date === addDays(today, -1)) return 'Yesterday'
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  })
+}
+
+export default async function NutritionTodayPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
   const user = await getCurrentUser()
   if (!user) redirect('/login')
 
-  const [profile, targets] = await Promise.all([getCurrentProfile(user.id), getNutritionTargets()])
-  const imperial = profile?.unit_preference !== 'metric'
-  const grams = (g: number) => (imperial ? `${g} g (${(g * OZ_PER_G).toFixed(1)} oz)` : `${g} g`)
+  const today = todayIn(APP_TIME_ZONE)
+  const date = pickDate((await searchParams).date, today)
+  const isToday = date === today
 
-  if (!targets) {
-    const check = profile ? nutritionInputFromProfile(profile) : null
-    return (
-      <>
-        <PageHeader title="Nutrition" subtitle="Targets and meal guidance that fit your training and goal." />
-        <section className="space-y-4 rounded-3xl border border-stone-200 bg-white p-6 shadow-sm md:p-8">
-          <h2 className="text-base font-semibold text-slate-800">Get your daily targets</h2>
-          <p className="text-sm text-slate-600">
-            Your personal trainer works out calories, protein, carbs and fat from your body, activity and goal, then
-            shows you how to split them across your meals.
-          </p>
-          {check && !check.ok ? (
-            <p className="text-sm text-amber-800">To calculate them we still need your {check.missing.join(', ')}.</p>
-          ) : null}
-          <div className="flex flex-wrap gap-3">
-            <Link
-              href="/fitness/trainer"
-              className="inline-flex items-center justify-center rounded-xl bg-sage-600 px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-sage-700"
-            >
-              Build my training and nutrition plan
-            </Link>
-            {check?.ok && <RecalculateButton label="Just set my nutrition targets" />}
-          </div>
-        </section>
-      </>
-    )
-  }
+  const [targets, logs, savedMeals, week] = await Promise.all([
+    getNutritionTargets(),
+    getFoodLogs(date),
+    getSavedMeals(),
+    getDailyTotals(date, 7),
+  ])
 
-  const meals = buildMealPlan(targets)
-  const weight = profile?.weight_kg ? Number(profile.weight_kg) : null
-  const refWeight = weight && profile?.height_cm ? referenceWeightKg(weight, Number(profile.height_cm)) : weight
-  const perMeal = refWeight ? proteinPerMeal(refWeight) : Math.round(targets.protein_g / 4 / 5) * 5
-  const goal = targets.goal
-  const goalLabel = GOAL_OPTIONS.find((g) => g.value === goal)?.label
-  const macroKcal = targets.protein_g * 4 + targets.carbs_g * 4 + targets.fats_g * 9
-  const share = (kcal: number) => Math.round((kcal / macroKcal) * 100)
-  const adjustment = targets.maintenance_kcal ? targets.calories - targets.maintenance_kcal : null
+  const eaten = sumMacros(logs)
+  const left = targets ? remaining(targets, eaten) : null
+  const topUps = isToday && left && logs.length > 0 ? suggestTopUps(left) : []
+  const check = targets ? weeklyCheck(week, targets, targets.goal) : null
+  const hands = targets ? targetsAsPortions(targets) : null
 
   return (
     <>
-      <PageHeader title="Nutrition" subtitle="Targets and meal guidance that fit your training and goal." />
+      <PageHeader title="Nutrition" subtitle="Log loosely, aim for protein, and let the week average out." />
 
-      <div className="space-y-8">
-        <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm md:p-6">
-          <p className="text-xs font-medium uppercase tracking-wide text-sage-700">
-            Daily targets{goalLabel ? ` · ${goalLabel}` : ''}
-          </p>
-          <p className="mt-1 text-3xl font-semibold tabular-nums text-slate-800">
-            {targets.calories.toLocaleString('en-US')} <span className="text-base font-normal text-slate-500">kcal</span>
-          </p>
-          {goal && <p className="mt-1 text-sm text-slate-600">{GOAL_SUMMARY[goal]}</p>}
-
-          <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {[
-              { label: 'Protein', value: `${targets.protein_g} g`, note: `${share(targets.protein_g * 4)}% of calories` },
-              { label: 'Carbs', value: `${targets.carbs_g} g`, note: `${share(targets.carbs_g * 4)}% of calories` },
-              { label: 'Fat', value: `${targets.fats_g} g`, note: `${share(targets.fats_g * 9)}% of calories` },
-              { label: 'Fiber', value: `${targets.fiber_g ?? 30} g`, note: 'or more' },
-            ].map((m) => (
-              <div key={m.label} className="rounded-2xl bg-stone-50 p-3">
-                <dt className="text-xs text-slate-500">{m.label}</dt>
-                <dd className="text-lg font-semibold tabular-nums text-slate-800">{m.value}</dd>
-                <dd className="text-xs text-slate-500">{m.note}</dd>
-              </div>
-            ))}
-          </dl>
-
-          {targets.bmr_kcal && targets.maintenance_kcal && (
-            <p className="mt-4 text-xs leading-relaxed text-slate-500">
-              How we got here: your body uses about {targets.bmr_kcal.toLocaleString('en-US')} kcal at rest, about{' '}
-              {targets.maintenance_kcal.toLocaleString('en-US')} kcal on a typical day with your activity
-              {adjustment
-                ? `, then ${adjustment > 0 ? '+' : '−'}${Math.abs(adjustment).toLocaleString('en-US')} kcal for your goal`
-                : ''}
-              .{weight ? ` Aim for about ${(weight * 0.035).toFixed(1)} L of water a day, more on training days.` : ''}
-            </p>
+      <div className="space-y-6">
+        <nav aria-label="Day" className="flex items-center justify-between">
+          <Link
+            href={`/nutrition?date=${addDays(date, -1)}`}
+            className="inline-flex items-center gap-1 rounded-xl px-2 py-1.5 text-sm text-slate-500 hover:bg-stone-100"
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden /> Earlier
+          </Link>
+          <p className="text-sm font-semibold text-slate-800">{dayLabel(date, today)}</p>
+          {isToday ? (
+            <span className="w-16" />
+          ) : (
+            <Link
+              href={addDays(date, 1) === today ? '/nutrition' : `/nutrition?date=${addDays(date, 1)}`}
+              className="inline-flex items-center gap-1 rounded-xl px-2 py-1.5 text-sm text-slate-500 hover:bg-stone-100"
+            >
+              Later <ChevronRight className="h-4 w-4" aria-hidden />
+            </Link>
           )}
-          <div className="mt-4">
-            <RecalculateButton />
+        </nav>
+
+        {!targets && (
+          <div className="rounded-3xl border border-sage-200 bg-sage-50 p-5 text-sm text-sage-900">
+            Logging works now. To see how each day measures up,{' '}
+            <Link href="/nutrition/plan" className="font-medium underline">
+              set your daily targets
+            </Link>
+            .
           </div>
-        </section>
+        )}
 
-        <section className="space-y-3">
-          <div>
-            <h2 className="text-base font-semibold text-slate-800">Meal guidance</h2>
-            <p className="text-sm text-slate-500">
-              Aim for about {perMeal} g of protein at each main meal. Here is one way to hit today&apos;s targets; swap
-              foods freely within each group.
-            </p>
-          </div>
+        <DaySummary eaten={eaten} targets={targets} />
 
-          <ul className="space-y-3">
-            {meals.map((meal) => (
-              <li key={meal.name} className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <h3 className="text-sm font-semibold text-slate-800">{meal.name}</h3>
-                  <span className="text-xs tabular-nums text-slate-500">
-                    ~{meal.actual.kcal} kcal · P {meal.actual.protein} g · C {meal.actual.carbs} g · F{' '}
-                    {meal.actual.fat} g
-                  </span>
-                </div>
-                <ul className="mt-2 space-y-1 text-sm">
-                  {meal.portions.map((p) => (
-                    <li key={p.name} className="flex justify-between gap-3">
-                      <span className="text-slate-700">{p.name}</span>
-                      <span className="shrink-0 tabular-nums text-slate-500">{grams(p.grams)}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-2 text-xs text-slate-500">{meal.tip}</p>
-              </li>
-            ))}
-          </ul>
-
-          <div className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
-            <h3 className="text-sm font-semibold text-slate-800">Easy swaps</h3>
-            <dl className="mt-2 space-y-2 text-sm">
-              {SWAPS.map((s) => (
-                <div key={s.group}>
-                  <dt className="font-medium text-slate-700">{s.group}</dt>
-                  <dd className="text-slate-600">{s.options}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-
-          <div className="rounded-3xl border border-sage-200 bg-sage-50 p-5">
-            <h3 className="text-sm font-semibold text-sage-900">On training days</h3>
+        {topUps.length > 0 && left && (
+          <section className="rounded-3xl border border-sage-200 bg-sage-50 p-5">
+            <h2 className="text-sm font-semibold text-sage-900">Easy ways to close the {Math.round(left.protein_g)} g protein gap</h2>
             <ul className="mt-2 space-y-1.5 text-sm text-sage-900">
-              <li>Eat a meal with carbs and protein 1 to 3 hours before you lift, or a smaller snack closer to it.</li>
-              <li>Have a protein-rich meal within a couple of hours after. Exact timing matters less than the daily total.</li>
-              <li>Drink water through the session, more in the heat or on long runs.</li>
+              {topUps.map((t) => (
+                <li key={t.name} className="flex justify-between gap-3">
+                  <span>
+                    {t.name}, {t.serving}
+                  </span>
+                  <span className="shrink-0 tabular-nums text-sage-800">
+                    {t.protein_g} g · {t.calories} kcal
+                  </span>
+                </li>
+              ))}
             </ul>
-          </div>
-        </section>
+          </section>
+        )}
 
-        <details className="group rounded-3xl border border-stone-200 bg-white p-5 shadow-sm md:p-6">
-          <summary className="cursor-pointer list-none text-base font-semibold text-slate-800">
-            The science behind your numbers
-            <span className="ml-2 text-sm font-normal text-sage-700 group-open:hidden">Show</span>
-          </summary>
-          <ul className="mt-4 space-y-4">
-            {Object.entries(NUTRITION_EVIDENCE).map(([key, e]) => (
-              <li key={key} className="text-sm">
-                <p className="text-slate-700">{e.claim}</p>
-                <p className="mt-0.5 text-xs text-slate-500">{e.source}</p>
-              </li>
-            ))}
-          </ul>
-        </details>
+        <QuickLog
+          key={date}
+          date={date}
+          defaultSlot={isToday ? slotForNow() : 'dinner'}
+          savedMeals={savedMeals}
+          aiEnabled={isAiConfigured()}
+        />
 
-        <p className="text-xs text-slate-500">
-          Estimates to start from, not medical advice. Adjust by about 100 to 200 kcal if your weight trend over 2 to 3
-          weeks isn&apos;t moving the way you want. If you are pregnant, have diabetes, kidney disease or a history of
-          disordered eating, talk to a doctor or registered dietitian first.
-        </p>
+        <DayLog logs={logs} />
+
+        {check && (
+          <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm md:p-6">
+            <h2 className="text-base font-semibold text-slate-800">This week</h2>
+            {check.daysLogged === 0 ? (
+              <p className="mt-1 text-sm text-slate-500">Log a few days and the weekly picture shows up here.</p>
+            ) : (
+              <>
+                <p className="mt-1 text-sm text-slate-600 tabular-nums">
+                  On the {check.daysLogged} {check.daysLogged === 1 ? 'day' : 'days'} you logged: about{' '}
+                  {check.average.calories.toLocaleString('en-US')} kcal and {check.average.protein_g} g protein a day.
+                </p>
+                <div className="mt-3 flex gap-1" aria-hidden>
+                  {week.map((d) => (
+                    <div key={d.date} className="flex flex-1 flex-col items-center gap-1">
+                      <div className="flex h-16 w-full items-end overflow-hidden rounded-lg bg-stone-100">
+                        <div
+                          className="w-full rounded-lg bg-sage-500"
+                          style={{ height: `${Math.min(d.protein_g / targets!.protein_g, 1) * 100}%` }}
+                        />
+                      </div>
+                      <span className="text-[10px] text-slate-400">
+                        {new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'narrow', timeZone: 'UTC' })}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-1 text-xs text-slate-400">Protein each day against your target.</p>
+              </>
+            )}
+            {check.nudge && (
+              <p
+                className={
+                  check.tone === 'gentle'
+                    ? 'mt-3 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900'
+                    : 'mt-3 rounded-2xl bg-sage-50 p-3 text-sm text-sage-900'
+                }
+              >
+                {check.nudge}
+              </p>
+            )}
+          </section>
+        )}
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Link
+            href="/nutrition/plan"
+            className="flex items-center gap-3 rounded-3xl border border-stone-200 bg-white p-4 shadow-sm transition hover:border-stone-300"
+          >
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-sage-100 text-sage-700">
+              <Target className="h-5 w-5" aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-slate-800">Targets and meal guidance</span>
+              <span className="block text-sm text-slate-500">How your numbers were set, and a sample day</span>
+            </span>
+          </Link>
+          {hands && (
+            <div className="flex items-center gap-3 rounded-3xl border border-stone-200 bg-white p-4 shadow-sm">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-stone-100 text-slate-600">
+                <Hand className="h-5 w-5" aria-hidden />
+              </span>
+              <span className="min-w-0 text-sm text-slate-600">
+                <span className="block font-semibold text-slate-800">Your day in hands</span>
+                About {hands.protein} palms protein, {hands.carbs} cupped hands carbs, {hands.veg} fists veg,{' '}
+                {hands.fats} thumbs fats.
+              </span>
+            </div>
+          )}
+        </div>
       </div>
     </>
   )

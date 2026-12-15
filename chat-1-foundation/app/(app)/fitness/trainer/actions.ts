@@ -29,7 +29,7 @@ function refreshAll() {
   revalidatePath('/fitness')
   revalidatePath('/fitness/trainer')
   revalidatePath('/fitness/programs')
-  revalidatePath('/nutrition')
+  revalidatePath('/nutrition', 'layout')
   revalidatePath('/dashboard')
 }
 

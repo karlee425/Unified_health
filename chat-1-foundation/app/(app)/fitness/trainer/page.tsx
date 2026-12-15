@@ -171,7 +171,7 @@ export default async function TrainerPage({ searchParams }: { searchParams: Prom
             )}
 
             <Link
-              href="/nutrition"
+              href="/nutrition/plan"
               className="flex items-center gap-4 rounded-3xl border border-stone-200 bg-white p-5 shadow-sm transition hover:border-stone-300"
             >
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-sage-100 text-sage-700">
