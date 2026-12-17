@@ -55,7 +55,7 @@ describe('buildSummary', () => {
     expect(text).toMatch(/0 Monday: Tempo run/)
     expect(text).toMatch(/1 Tuesday: Lower A \(~\d+ min\)/)
     expect(text).toMatch(/Barbell Back Squat `barbell-back-squat`: 4 × 6–10, RIR 2, rest 150s/)
-    expect(text).toMatch(/Daily targets: 2290 kcal · 125 g protein/)
+    expect(text).toMatch(/Daily targets: 125 g protein/)
     expect(text).toMatch(/body weight: 150 lb/)
   })
 
@@ -72,7 +72,7 @@ describe('buildSummary', () => {
     expect(text).toMatch(/## Runs \(1, 5 mi total\)/)
     expect(text).toMatch(/Tempo · 5 mi in 40:00 \(8:00 \/mi\) · 160 bpm, effort 7\/10/)
     expect(text).toMatch(/## Food \(1 of 2 days logged\)/)
-    expect(text).toMatch(/Average on logged days: 2100 kcal · 120 g protein/)
+    expect(text).toMatch(/Average on logged days: 120 g protein/)
   })
 
   it('handles an empty account', () => {

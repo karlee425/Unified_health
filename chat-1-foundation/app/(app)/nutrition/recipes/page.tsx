@@ -50,7 +50,7 @@ export default async function RecipesPage() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold text-slate-800">{r.name}</span>
                       <span className="block text-xs tabular-nums text-slate-500">
-                        Per serving: {Math.round(per.calories)} kcal · P {Math.round(per.protein_g)} g · makes{' '}
+                        Per serving: P {Math.round(per.protein_g)} g · makes{' '}
                         {r.total_servings}
                         {proteinDensity(per) >= 7 ? ' · high protein' : ''}
                       </span>

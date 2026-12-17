@@ -64,7 +64,7 @@ function SlotCard({ slot, items, onError }: { slot: MealSlot; items: FoodLog[]; 
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h3 className="text-sm font-semibold text-slate-800">{MEAL_SLOT_LABELS[slot]}</h3>
         <span className="text-xs tabular-nums text-slate-500">
-          {total.calories} kcal · P {total.protein_g} g · C {total.carbs_g} g · F {total.fats_g} g
+          P {total.protein_g} g · C {total.carbs_g} g · F {total.fats_g} g
         </span>
       </div>
       <ul className="mt-2 divide-y divide-stone-100">
@@ -78,7 +78,7 @@ function SlotCard({ slot, items, onError }: { slot: MealSlot; items: FoodLog[]; 
                 )}
               </p>
               <p className="text-xs tabular-nums text-slate-500">
-                {Math.round(item.calories)} kcal · P {Math.round(item.protein_g)} · C {Math.round(item.carbs_g)} · F{' '}
+                P {Math.round(item.protein_g)} · C {Math.round(item.carbs_g)} · F{' '}
                 {Math.round(item.fats_g)}
               </p>
             </div>

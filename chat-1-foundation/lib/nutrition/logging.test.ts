@@ -124,7 +124,7 @@ describe('weeklyCheck', () => {
   it('nudges a muscle-gain goal that is under-eating', () => {
     const r = weeklyCheck([day('a', 1600, 130), day('b', 1700, 130), day('c', 1650, 135)], targets, 'hypertrophy')
     expect(r.tone).toBe('gentle')
-    expect(r.nudge).toMatch(/surplus/)
+    expect(r.nudge).toMatch(/under target/)
   })
   it('nudges low protein when calories are fine', () => {
     const r = weeklyCheck([day('a', 2200, 80), day('b', 2150, 90), day('c', 2250, 85)], targets, 'strength')

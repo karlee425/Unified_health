@@ -98,8 +98,8 @@ export function Orb({ color, value, caption }: { color: Rgb; value: string; capt
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" aria-hidden />
       <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
         <div>
-          <div className="text-6xl font-extrabold leading-none tabular-nums text-white [text-shadow:0_2px_24px_rgba(0,0,0,.7)]">{value}</div>
-          <div className="mt-2 text-[10px] tracking-[0.22em] text-white/70">{caption}</div>
+          <div className="text-6xl font-extrabold leading-none tabular-nums text-[#f1f5f9] [text-shadow:0_2px_24px_rgba(0,0,0,.7)]">{value}</div>
+          <div className="mt-2 text-[10px] tracking-[0.22em] text-[#9aa7bd]">{caption}</div>
         </div>
       </div>
     </div>

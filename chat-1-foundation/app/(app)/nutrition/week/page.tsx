@@ -95,7 +95,6 @@ export default async function WeekPlanPage({ searchParams }: { searchParams: Pro
                         {isToday && <span className="ml-2 text-xs font-medium text-sage-700">Today</span>}
                       </h2>
                       <span className="text-xs tabular-nums text-slate-500">
-                        {t.calories.toLocaleString('en-US')} / {inputs.targets.calories.toLocaleString('en-US')} kcal ·
                         P {t.protein_g} / {inputs.targets.protein_g} g
                       </span>
                     </div>

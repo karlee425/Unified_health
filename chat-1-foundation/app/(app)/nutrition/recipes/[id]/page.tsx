@@ -53,9 +53,8 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
       <div className="space-y-6">
         <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm md:p-6">
           <p className="text-xs font-medium uppercase tracking-wide text-sage-700">Per serving</p>
-          <dl className="mt-2 grid grid-cols-4 gap-2">
+          <dl className="mt-2 grid grid-cols-3 gap-2">
             {[
-              ['kcal', Math.round(serving.calories)],
               ['Protein', `${serving.protein_g} g`],
               ['Carbs', `${serving.carbs_g} g`],
               ['Fat', `${serving.fats_g} g`],
@@ -68,10 +67,10 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
           </dl>
           <p className="mt-3 text-xs text-slate-500">
             {density >= 7
-              ? `High in protein: ${density} g per 100 kcal.`
+              ? 'High in protein.'
               : density < 4
-                ? `Lighter on protein (${density} g per 100 kcal), so pair it with a protein side when it's a main meal.`
-                : `${density} g protein per 100 kcal.`}
+                ? "Lighter on protein, so pair it with a protein side when it's a main meal."
+                : 'A moderate amount of protein.'}
           </p>
         </section>
 

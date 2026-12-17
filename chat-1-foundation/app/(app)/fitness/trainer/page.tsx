@@ -229,8 +229,8 @@ export default async function TrainerPage({ searchParams }: { searchParams: Prom
                 <span className="block text-sm font-semibold text-slate-800">Fuel for this plan</span>
                 <span className="block text-sm text-slate-500">
                   {targets
-                    ? `${targets.calories.toLocaleString('en-US')} kcal · ${targets.protein_g} g protein a day, with meal guidance`
-                    : 'Add your height, weight and date of birth to get calorie and macro targets.'}
+                    ? `${targets.protein_g} g protein a day, with meal guidance`
+                    : 'Add your height, weight and date of birth to get protein and macro targets.'}
                 </span>
               </span>
               <ChevronRight className="h-5 w-5 text-stone-400" aria-hidden />

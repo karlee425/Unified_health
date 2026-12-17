@@ -63,7 +63,7 @@ export const foodEntrySchema = z.object({
   protein_g: grams('Protein', 400),
   carbs_g: grams('Carbs', 600),
   fats_g: grams('Fat', 300),
-})
+}).transform((e) => (e.calories > 0 ? e : { ...e, calories: Math.round(kcalFromMacros(e)) }))
 export type FoodEntryInput = z.infer<typeof foodEntrySchema>
 
 export const logEntriesSchema = z.object({
@@ -302,9 +302,7 @@ export function weeklyCheck(days: DayTotal[], targets: MacroTotals, goal: Primar
     return {
       ...base,
       tone: 'gentle',
-      nudge: `You've averaged about ${average.calories.toLocaleString('en-US')} kcal on the days you logged, around ${Math.round(
-        (1 - caloriesPct) * 100
-      )}% under target. Building muscle needs a small surplus, so an extra snack or a bigger portion of carbs at dinner would help.`,
+      nudge: 'Food has been under target on the days you logged. Building muscle needs a little extra, so an added snack or a bigger portion of carbs at dinner would help.',
     }
   }
   if (proteinPct < 0.8) {
@@ -319,7 +317,7 @@ export function weeklyCheck(days: DayTotal[], targets: MacroTotals, goal: Primar
       ...base,
       tone: 'gentle',
       nudge:
-        'You are eating well below target on the days you logged. Cutting harder than planned tends to cost muscle and energy, so it is fine to eat up to your number.',
+        'You are eating well below target on the days you logged. Cutting harder than planned tends to cost muscle and energy, so it is fine to eat up to your targets.',
     }
   }
   return {

@@ -138,7 +138,7 @@ function DescribeTab({ date, slot, aiEnabled, onDone, onError }: TabProps & { ai
     })
 
   const update = (i: number, key: keyof Row, value: string) =>
-    setRows((rs) => rs.map((r, j) => (j === i ? { ...r, [key]: value } : r)))
+    setRows((rs) => rs.map((r, j) => (j === i ? { ...r, [key]: value, ...(key === 'food_name' ? {} : { calories: '' }) } : r)))
 
   const save = () =>
     startSave(async () => {
@@ -231,10 +231,9 @@ function DescribeTab({ date, slot, aiEnabled, onDone, onError }: TabProps & { ai
                     <Trash2 className="h-4 w-4" aria-hidden />
                   </button>
                 </div>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   {(
                     [
-                      ['calories', 'kcal'],
                       ['protein_g', 'Protein g'],
                       ['carbs_g', 'Carbs g'],
                       ['fats_g', 'Fat g'],
@@ -259,7 +258,7 @@ function DescribeTab({ date, slot, aiEnabled, onDone, onError }: TabProps & { ai
               <Plus className="mr-1 h-4 w-4" aria-hidden /> Add a food
             </Button>
             <span className="text-xs tabular-nums text-slate-500">
-              {total.calories} kcal · P {total.protein_g} · C {total.carbs_g} · F {total.fats_g}
+              P {total.protein_g} · C {total.carbs_g} · F {total.fats_g}
             </span>
           </div>
           <Button onClick={save} disabled={saving || rows.every((r) => !r.food_name.trim())} className="w-full sm:w-auto">
@@ -328,7 +327,7 @@ function PortionsTab({ date, slot, onDone, onError }: TabProps) {
       </ul>
       {preview && (
         <p className="text-xs tabular-nums text-slate-500">
-          About {preview.calories} kcal · P {preview.protein_g} g · C {preview.carbs_g} g · F {preview.fats_g} g
+          About P {preview.protein_g} g · C {preview.carbs_g} g · F {preview.fats_g} g
         </p>
       )}
       <Button onClick={save} disabled={!any || pending}>
@@ -362,7 +361,7 @@ function SavedTab({ date, slot, meals, onDone, onError }: TabProps & { meals: Sa
           <div className="min-w-0">
             <p className="truncate text-sm font-medium text-slate-800">{m.name}</p>
             <p className="text-xs tabular-nums text-slate-500">
-              {Math.round(m.total_calories)} kcal · P {Math.round(m.total_protein_g)} g · {m.items.length}{' '}
+              P {Math.round(m.total_protein_g)} g · {m.items.length}{' '}
               {m.items.length === 1 ? 'item' : 'items'}
             </p>
           </div>

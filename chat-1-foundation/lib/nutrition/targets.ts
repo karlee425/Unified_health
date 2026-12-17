@@ -112,7 +112,7 @@ export function calculateTargets(input: NutritionInput): NutritionTargets {
 
 export const NUTRITION_EVIDENCE = {
   energy: {
-    claim: 'Your maintenance calories are estimated from your size, age and activity, then adjusted for your goal: about 20% below for fat loss, a little above for muscle and strength.',
+    claim: 'Your daily needs are estimated from your size, age and activity, then adjusted for your goal: lower for fat loss, a little higher for muscle and strength.',
     source: 'Mifflin et al. (1990), American Journal of Clinical Nutrition: resting energy expenditure equation.',
   },
   protein: {
@@ -124,7 +124,7 @@ export const NUTRITION_EVIDENCE = {
     source: 'Schoenfeld & Aragon (2018), Journal of the International Society of Sports Nutrition.',
   },
   fiber: {
-    claim: 'Fiber is set at 14 g per 1,000 kcal, which supports fullness, digestion and heart health.',
+    claim: 'Fiber is set in proportion to how much you eat, which supports fullness, digestion and heart health.',
     source: 'Dietary Guidelines for Americans, 2020–2025.',
   },
 } as const
