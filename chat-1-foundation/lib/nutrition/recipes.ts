@@ -139,7 +139,7 @@ export function servingAdvice(serving: MacroTotals, targets: MacroTotals, slot: 
     ? `Have ${portion} with ${addOn.name.toLowerCase()} (${addOn.serving}) to reach about ${
         macros.protein_g + Math.round(addOn.protein_g)
       } g protein.`
-    : `Have ${portion} for about ${macros.calories} kcal and ${macros.protein_g} g protein.`
+    : `Have ${portion} for about ${macros.protein_g} g protein.`
 
   return { slot, servings, macros, mealBudget, proteinShort, addOn, summary }
 }

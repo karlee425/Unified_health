@@ -1,4 +1,4 @@
-import { Brain, Dumbbell, LayoutDashboard, Utensils, Watch, type LucideIcon } from 'lucide-react'
+import { Brain, Dumbbell, LayoutDashboard, Utensils, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   href: string
@@ -7,9 +7,8 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/dashboard', label: 'Today', icon: LayoutDashboard },
   { href: '/fitness', label: 'Fitness', icon: Dumbbell },
   { href: '/nutrition', label: 'Nutrition', icon: Utensils },
   { href: '/mind', label: 'Mind', icon: Brain },
-  { href: '/wearables', label: 'Wearables', icon: Watch },
 ]

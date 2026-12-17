@@ -32,7 +32,7 @@ export default async function NutritionPlanPage() {
         <section className="space-y-4 rounded-3xl border border-stone-200 bg-white p-6 shadow-sm md:p-8">
           <h2 className="text-base font-semibold text-slate-800">Get your daily targets</h2>
           <p className="text-sm text-slate-600">
-            Your personal trainer works out calories, protein, carbs and fat from your body, activity and goal, then
+            Your personal trainer works out your protein, carbs and fat from your body, activity and goal, then
             shows you how to split them across your meals.
           </p>
           {check && !check.ok ? (
@@ -58,10 +58,6 @@ export default async function NutritionPlanPage() {
   const perMeal = refWeight ? proteinPerMeal(refWeight) : Math.round(targets.protein_g / 4 / 5) * 5
   const goal = targets.goal
   const goalLabel = GOAL_OPTIONS.find((g) => g.value === goal)?.label
-  const macroKcal = targets.protein_g * 4 + targets.carbs_g * 4 + targets.fats_g * 9
-  const share = (kcal: number) => Math.round((kcal / macroKcal) * 100)
-  const adjustment = targets.maintenance_kcal ? targets.calories - targets.maintenance_kcal : null
-
   return (
     <>
       <BackLink href="/nutrition">Today</BackLink>
@@ -72,16 +68,13 @@ export default async function NutritionPlanPage() {
           <p className="text-xs font-medium uppercase tracking-wide text-sage-700">
             Daily targets{goalLabel ? ` · ${goalLabel}` : ''}
           </p>
-          <p className="mt-1 text-3xl font-semibold tabular-nums text-slate-800">
-            {targets.calories.toLocaleString('en-US')} <span className="text-base font-normal text-slate-500">kcal</span>
-          </p>
           {goal && <p className="mt-1 text-sm text-slate-600">{GOAL_SUMMARY[goal]}</p>}
 
           <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              { label: 'Protein', value: `${targets.protein_g} g`, note: `${share(targets.protein_g * 4)}% of calories` },
-              { label: 'Carbs', value: `${targets.carbs_g} g`, note: `${share(targets.carbs_g * 4)}% of calories` },
-              { label: 'Fat', value: `${targets.fats_g} g`, note: `${share(targets.fats_g * 9)}% of calories` },
+              { label: 'Protein', value: `${targets.protein_g} g`, note: 'a day' },
+              { label: 'Carbs', value: `${targets.carbs_g} g`, note: 'a day' },
+              { label: 'Fat', value: `${targets.fats_g} g`, note: 'a day' },
               { label: 'Fiber', value: `${targets.fiber_g ?? 30} g`, note: 'or more' },
             ].map((m) => (
               <div key={m.label} className="rounded-2xl bg-stone-50 p-3">
@@ -92,14 +85,9 @@ export default async function NutritionPlanPage() {
             ))}
           </dl>
 
-          {targets.bmr_kcal && targets.maintenance_kcal && (
+          {weight && (
             <p className="mt-4 text-xs leading-relaxed text-slate-500">
-              How we got here: your body uses about {targets.bmr_kcal.toLocaleString('en-US')} kcal at rest, about{' '}
-              {targets.maintenance_kcal.toLocaleString('en-US')} kcal on a typical day with your activity
-              {adjustment
-                ? `, then ${adjustment > 0 ? '+' : '−'}${Math.abs(adjustment).toLocaleString('en-US')} kcal for your goal`
-                : ''}
-              .{weight ? ` Aim for about ${(weight * 0.035).toFixed(1)} L of water a day, more on training days.` : ''}
+              Aim for about {(weight * 0.035).toFixed(1)} L of water a day, more on training days.
             </p>
           )}
           <div className="mt-4">
@@ -122,7 +110,7 @@ export default async function NutritionPlanPage() {
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                   <h3 className="text-sm font-semibold text-slate-800">{meal.name}</h3>
                   <span className="text-xs tabular-nums text-slate-500">
-                    ~{meal.actual.kcal} kcal · P {meal.actual.protein} g · C {meal.actual.carbs} g · F{' '}
+                    P {meal.actual.protein} g · C {meal.actual.carbs} g · F{' '}
                     {meal.actual.fat} g
                   </span>
                 </div>
@@ -177,7 +165,7 @@ export default async function NutritionPlanPage() {
         </details>
 
         <p className="text-xs text-slate-500">
-          Estimates to start from, not medical advice. Adjust by about 100 to 200 kcal if your weight trend over 2 to 3
+          Estimates to start from, not medical advice. Adjust your portions a little if your weight trend over 2 to 3
           weeks isn&apos;t moving the way you want. If you are pregnant, have diabetes, kidney disease or a history of
           disordered eating, talk to a doctor or registered dietitian first.
         </p>

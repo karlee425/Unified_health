@@ -103,7 +103,7 @@ export function buildSummary(input: SummaryInput): string {
   out.push(`Equipment: ${input.profile.equipment.length ? input.profile.equipment.join(', ') : 'bodyweight'}`)
   if (input.targets) {
     const t = input.targets
-    out.push(`Daily targets: ${t.calories} kcal · ${t.protein_g} g protein · ${t.carbs_g} g carbs · ${t.fats_g} g fat`)
+    out.push(`Daily targets: ${t.protein_g} g protein · ${t.carbs_g} g carbs · ${t.fats_g} g fat`)
   }
   out.push('')
 
@@ -187,14 +187,14 @@ export function buildSummary(input: SummaryInput): string {
     const avg = (k: keyof MacroTotals) => Math.round(logged.reduce((n, d) => n + d[k], 0) / logged.length)
     const t = input.targets
     out.push(
-      `Average on logged days: ${avg('calories')} kcal · ${avg('protein_g')} g protein · ${avg('carbs_g')} g carbs · ${avg('fats_g')} g fat` +
-        (t ? ` (targets ${t.calories} kcal · ${t.protein_g} g protein)` : '')
+      `Average on logged days: ${avg('protein_g')} g protein · ${avg('carbs_g')} g carbs · ${avg('fats_g')} g fat` +
+        (t ? ` (target ${t.protein_g} g protein)` : '')
     )
     // A daily table is useful for a week; for a month the average says enough.
     if (input.days <= 7) {
       for (const d of logged) {
         out.push(
-          `- ${dayLabel(d.date)}: ${Math.round(d.calories)} kcal · ${Math.round(d.protein_g)} P · ${Math.round(d.carbs_g)} C · ${Math.round(d.fats_g)} F`
+          `- ${dayLabel(d.date)}: ${Math.round(d.protein_g)} P · ${Math.round(d.carbs_g)} C · ${Math.round(d.fats_g)} F`
         )
       }
     }

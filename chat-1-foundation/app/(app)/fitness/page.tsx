@@ -2,12 +2,14 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { CalendarDays, ChevronRight, Footprints, Library, Sparkles, type LucideIcon } from 'lucide-react'
+import { LiftGoals } from '@/components/fitness/lift-goals'
 import { PageHeader } from '@/components/page-header'
 import { StartWorkoutButton } from '@/components/fitness/start-workout-button'
 import { WeekPlan } from '@/components/fitness/week-plan'
 import { APP_TIME_ZONE } from '@/lib/constants'
 import { getProgram, getPrograms } from '@/lib/data/programs'
 import { getCurrentUser } from '@/lib/data/session'
+import { getLiftGoals } from '@/lib/data/wearables'
 import { getTrainerPreferences } from '@/lib/data/trainer'
 import { getOpenSession, getRecentSessions } from '@/lib/data/workouts'
 import { runPrescription } from '@/lib/trainer/runs'
@@ -25,6 +27,7 @@ export default async function FitnessPage() {
     getTrainerPreferences(),
   ])
   const runs = (prefs?.runs ?? []).map((r) => ({ day_index: r.day_index, kind: r.kind, ...runPrescription(r.kind) }))
+  const goals = await getLiftGoals(user.id)
   const activeId = programs.find((p) => p.is_active)?.id
   const active = activeId ? await getProgram(activeId) : null
 
@@ -33,6 +36,7 @@ export default async function FitnessPage() {
       <PageHeader title="Fitness" subtitle="Evidence-based training that remembers where you left off." />
 
       <div className="space-y-8">
+        <LiftGoals goals={goals} />
         {open && (
           <Link
             href={`/fitness/session/${open.id}`}

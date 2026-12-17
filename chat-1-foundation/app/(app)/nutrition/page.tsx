@@ -120,7 +120,7 @@ export default async function NutritionTodayPage({ searchParams }: { searchParam
                     {t.name}, {t.serving}
                   </span>
                   <span className="shrink-0 tabular-nums text-sage-800">
-                    {t.protein_g} g · {t.calories} kcal
+                    {t.protein_g} g
                   </span>
                 </li>
               ))}
@@ -173,7 +173,7 @@ export default async function NutritionTodayPage({ searchParams }: { searchParam
               <>
                 <p className="mt-1 text-sm text-slate-600 tabular-nums">
                   On the {check.daysLogged} {check.daysLogged === 1 ? 'day' : 'days'} you logged: about{' '}
-                  {check.average.calories.toLocaleString('en-US')} kcal and {check.average.protein_g} g protein a day.
+                  {check.average.protein_g} g protein a day.
                 </p>
                 <div className="mt-3 flex gap-1" aria-hidden>
                   {week.map((d) => (

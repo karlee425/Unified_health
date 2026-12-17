@@ -11,15 +11,13 @@ export function DaySummary({ eaten, targets }: { eaten: MacroTotals; targets: Ma
           {Math.round(eaten.protein_g)} g <span className="text-base font-normal text-slate-500">protein</span>
         </p>
         <p className="mt-1 text-sm text-slate-500 tabular-nums">
-          {Math.round(eaten.calories).toLocaleString('en-US')} kcal · C {Math.round(eaten.carbs_g)} g · F{' '}
-          {Math.round(eaten.fats_g)} g
+          C {Math.round(eaten.carbs_g)} g · F {Math.round(eaten.fats_g)} g
         </p>
       </section>
     )
   }
 
   const proteinLeft = Math.round(targets.protein_g - eaten.protein_g)
-  const kcalLeft = Math.round(targets.calories - eaten.calories)
 
   return (
     <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm md:p-6">
@@ -33,16 +31,11 @@ export function DaySummary({ eaten, targets }: { eaten: MacroTotals; targets: Ma
           </p>
           <p className="text-sm text-slate-600">
             {proteinLeft > 0 ? `${proteinLeft} g to go` : 'Protein target reached'}
-            {' · '}
-            {kcalLeft >= 0
-              ? `${kcalLeft.toLocaleString('en-US')} kcal left`
-              : `${Math.abs(kcalLeft).toLocaleString('en-US')} kcal over`}
           </p>
         </div>
       </div>
 
       <dl className="mt-5 space-y-3">
-        <Bar label="Calories" value={eaten.calories} target={targets.calories} unit="kcal" />
         <Bar label="Carbs" value={eaten.carbs_g} target={targets.carbs_g} unit="g" />
         <Bar label="Fat" value={eaten.fats_g} target={targets.fats_g} unit="g" />
       </dl>

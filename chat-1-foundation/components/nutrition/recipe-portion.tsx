@@ -41,7 +41,7 @@ export function RecipePortion({ recipeId, serving, advice, defaultSlot }: Recipe
           <p className="font-medium">{a.summary}</p>
           <p className="mt-1 text-xs text-sage-800">
             Sized to your {MEAL_SLOT_LABELS[slot].toLowerCase().replace(/s$/, '')} budget of about{' '}
-            {a.mealBudget.calories} kcal and {a.mealBudget.protein_g} g protein.
+            {a.mealBudget.protein_g} g protein.
           </p>
         </div>
       ) : (
@@ -52,7 +52,7 @@ export function RecipePortion({ recipeId, serving, advice, defaultSlot }: Recipe
         <div>
           <p className="text-sm font-medium text-slate-800">Servings</p>
           <p className="text-xs tabular-nums text-slate-500">
-            {m.calories} kcal · P {m.protein_g} g · C {m.carbs_g} g · F {m.fats_g} g
+            P {m.protein_g} g · C {m.carbs_g} g · F {m.fats_g} g
           </p>
         </div>
         <div className="flex items-center gap-2">

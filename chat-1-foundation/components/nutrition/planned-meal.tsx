@@ -59,7 +59,7 @@ export function PlannedMeal({ weekStart, day, slot, item, canSwap, canLog, imper
                 {item.addOn ? ` · add ${item.addOn.toLowerCase()}` : ''}
               </p>
               <p className="text-xs tabular-nums text-slate-500">
-                {item.macros.calories} kcal · P {item.macros.protein_g} g · C {item.macros.carbs_g} g · F{' '}
+                P {item.macros.protein_g} g · C {item.macros.carbs_g} g · F{' '}
                 {item.macros.fats_g} g
               </p>
             </>

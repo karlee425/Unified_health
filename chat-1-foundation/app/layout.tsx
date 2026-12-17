@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: APP_DESCRIPTION,
   applicationName: APP_NAME,
   // Opened from the iPhone home screen, run full screen with the app's short name under the icon.
-  appleWebApp: { capable: true, title: 'Wellness', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: 'Wellness', statusBarStyle: 'black' },
   formatDetection: { telephone: false },
 }
 
@@ -16,7 +16,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#fafaf9',
+  themeColor: '#0b1120',
 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {

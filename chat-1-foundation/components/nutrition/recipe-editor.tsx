@@ -8,9 +8,8 @@ import type { Ingredient } from '@/lib/nutrition/recipes'
 import { perServing, recipeTotals } from '@/lib/nutrition/recipes'
 
 type Row = { [K in keyof Ingredient]: string }
-const NUM_KEYS = ['calories', 'protein_g', 'carbs_g', 'fats_g'] as const
+const NUM_KEYS = ['protein_g', 'carbs_g', 'fats_g'] as const
 const NUM_LABELS: Record<(typeof NUM_KEYS)[number], string> = {
-  calories: 'kcal',
   protein_g: 'Protein g',
   carbs_g: 'Carbs g',
   fats_g: 'Fat g',
@@ -183,7 +182,7 @@ export function RecipeEditor({ aiEnabled, initial }: RecipeEditorProps) {
                       <Trash2 className="h-4 w-4" aria-hidden />
                     </button>
                   </div>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-3 gap-2">
                     {NUM_KEYS.map((key) => (
                       <label key={key} className="text-xs text-slate-500">
                         {NUM_LABELS[key]}
@@ -206,7 +205,7 @@ export function RecipeEditor({ aiEnabled, initial }: RecipeEditorProps) {
 
           {per && (
             <p className="rounded-2xl bg-sage-50 p-3 text-sm tabular-nums text-sage-900">
-              Per serving: {per.calories} kcal · P {per.protein_g} g · C {per.carbs_g} g · F {per.fats_g} g
+              Per serving: P {per.protein_g} g · C {per.carbs_g} g · F {per.fats_g} g
             </p>
           )}
 

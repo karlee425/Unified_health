@@ -9,7 +9,7 @@ export function NavLinks({ variant }: { variant: 'sidebar' | 'tabs' }) {
   const pathname = usePathname()
 
   return (
-    <ul className={variant === 'sidebar' ? 'space-y-1' : 'grid grid-cols-5'}>
+    <ul className={variant === 'sidebar' ? 'space-y-1' : 'grid grid-cols-4'}>
       {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
         const active = pathname === href || pathname.startsWith(`${href}/`)
 
